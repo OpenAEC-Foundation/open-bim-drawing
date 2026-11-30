@@ -27,12 +27,16 @@ drawing geometry. This is not a new CAD editor or a new file format.
 
 ```mermaid
 flowchart TD
-    I["STEP IFC / IFClite"] --> K["Shared projection core"]
-    A["Already loaded BIM or IFCX geometry"] --> K
+    I["STEP IFC file"] --> IA["IFClite adapter"]
+    X["IFCX file"] --> XA["IFCX adapter (proposed)"]
+    A["Application runtime BIM model"] --> N["Source-identified projection input"]
+    IA --> N
+    XA --> N
+    N --> K["Shared projection core"]
     K --> R["Projected view with provenance"]
     R --> P["Application preview / rendering"]
     R --> C["IFCCAD adapter"]
-    C --> D["Editable IfccadDocument"]
+    C --> D["IfccadDocument"]
 ```
 
 ### Proposed Rust crates
@@ -41,6 +45,7 @@ flowchart TD
 | --- | --- |
 | `bim-drawing` | Model-independent projection core: cutting, visibility, occlusion, source-aware 2D geometry. |
 | `bim-drawing-ifc` | Adapt STEP IFC models read through IFClite to the core's input. |
+| `bim-drawing-ifcx` | Future adapter for IFCX files, preferably reusing `ifcx-rs` and shared composition/geometry extraction. |
 | `bim-drawing-ifccad` | Materialize projection results as native IFCCAD drawing content. |
 
 Crate names and interfaces are provisional.
@@ -52,12 +57,50 @@ depend on a CAD document model, IFClite, a UI, or a renderer. For example, a
 material region is a geometric result with a material relationship, not yet a
 CAD Hatch with a chosen drawing pattern.
 
+### Input routes
+
+The project distinguishes file parsing and BIM model evaluation from projection.
+Three input routes ultimately supply the same source-identified geometry,
+placements, units and explicit view parameters to the core:
+
+- **STEP IFC file:** use the native Rust IFClite processing pipeline to read
+  the IFC and evaluate its geometry, retaining source identities.
+- **IFCX file:** provide a future adapter for composed IFCX models, preferably
+  following the shared [`ifcx-rs`](https://github.com/OpenAEC-Foundation/ifcx-rs)
+  route. Resolve composition, imports, occurrence placements, and supported
+  geometry before projecting. IFClite also offers IFCX support through its
+  `@ifc-lite/ifcx` package; this is distinct from the native Rust STEP
+  processing API and is not assumed to be a drop-in Rust IFCX loader.
+- **Already loaded BIM model:** accept geometry directly from a caller's
+  in-memory model, for example Open BIM Suite's runtime `Model`, whether it
+  was loaded from IFC or IFCX, another supported format, or constructed and
+  edited in the Modeller. No export to IFC or second parsing pass is required.
+
+Open BIM Suite currently uses IFClite for STEP IFC and `ifcx-core` for IFCX
+parsing, with its own composition and scene extraction. The ongoing
+[Suite #220](https://github.com/OpenAEC-Foundation/open-bim-suite/issues/220)
+work proposes sharing more of the IFCX composition through `ifcx-rs`.
+The IFCX file adapter should build on a qualified shared route rather than
+introducing a third independent IFCX reader. Its implementation and coverage
+are follow-up work, not prerequisites for extracting the projection core or
+using the existing application runtime models.
+
 A projection API can supply a lightweight runtime preview or the input to an
 adapter. An optional document API can produce an owned, typed
 `ifccad::IfccadDocument` for a new editable drawing without serializing a
 temporary file. The adapter supplies CAD-specific identities, layers,
 appearance, patterns, and ownership. It must report unsupported or changed
 semantics rather than silently flattening them.
+
+For standalone drawings, prefer materializing an `IfccadDocument` once and
+using the existing typed OpenCADDocument conversion when a CAD runtime needs
+`Document`. This reuses one CAD mapping, without an intermediate file.
+The trade-offs are an additional in-memory conversion, compatible dependency
+versions, and the need to explicitly preserve provenance and report any
+unsupported semantics. An optional direct mapping from the projection result
+to OpenCADDocument remains possible for live references or other workloads
+where measured cost or a demonstrated semantic gap justifies it. Do not
+require document materialization for a projection-only preview.
 
 An existing drawing is not replaced on every regeneration. The consuming
 application owns editing, stable CAD identities, local overrides, associativity,
@@ -81,6 +124,8 @@ source-aware geometry and evidence of continuity to support those updates.
 ### Follow-up contributions
 
 - Improve visible silhouettes while preserving depth-based occlusion.
+- Add direct IFCX file input through the agreed shared IFCX reader and
+  composition route; verify the result against equivalent already-loaded input.
 - Support the existing vertical sections, elevations, ceiling/structural views
   and hidden-line behavior where agreed with consumers.
 - Preserve material-part boundaries and closed cut-face loops, including holes.
@@ -133,5 +178,3 @@ source implementations: Suite's original projection code and OCS's adaptation
 have different license headers. This proposal does not select a final license
 or import any existing implementation. Do not assume that a new repository
 license can relicense previously published third-party code.
-
-
