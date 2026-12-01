@@ -1,6 +1,6 @@
 # First floor-plan slice provenance
 
-Status: Task 0 OPEN, checked 1 December 2026. No projection implementation has been imported or adapted.
+Status: license route selected by the user on 1 December 2026: LGPL-3.0-or-later, matching Suite. Source-level verification/notices remain part of Task 0. No projection implementation has been imported or adapted.
 
 ## Selected source baseline
 
@@ -11,8 +11,16 @@ Status: Task 0 OPEN, checked 1 December 2026. No projection implementation has b
 
 https://github.com/OpenAEC-Foundation/open-bim-suite/issues/333 remains a proposal. Its issue body describes future discussion and its comments collection was empty when checked. No explicit shared-library license choice or extraction agreement was found there. The repository README and approved implementation plan require this agreement before source extraction.
 
-No new source license is asserted. Do not invent LICENSE contents or package license metadata. Original-byte source hashes and final selected-function notices remain open until the source route is agreed and frozen for implementation.
+The chosen project license is LGPL-3.0-or-later. Existing license grants, source coverage and notice obligations must be verified for the selected Suite code; a new bespoke maintainer permission is not inherently required for use already permitted by its published license. Original-byte source hashes and final selected-function notices remain open before extraction.
 
 ## Concrete proposed route for decision
 
-Base the kernel on the existing Suite source and retain LGPL-3.0-or-later and required notices; use the OCS adaptation as a reference for behavioral comparison, without importing its GPL adaptation code into that route. This is a proposed project decision, not a recorded agreement or legal conclusion. Record the maintainer agreement or the user's applicable project decision and provenance evidence before proceeding.
+Base the kernel on the existing Suite source and retain LGPL-3.0-or-later and required notices; use the OCS adaptation as a reference for behavioral comparison, without importing its GPL adaptation code into that route. The user selected the same license as Suite. This records the user's project decision, not a claim that upstream maintainers made a new agreement. GPL-only adaptation code must not be relabeled LGPL.
+
+Ruling: the earlier mandatory wait for a new maintainer agreement was too broad. Continue under the verified published license and the user's project-license choice, preserving per-source checks and required notices. If a selected component is not covered by that route, isolate it and resolve that concrete component rather than blocking all work on hypothetical incompatibility.
+
+## User-authored OCS adaptations
+
+The user stated that they implemented the OCS adaptation themselves. Together with their choice of LGPL-3.0-or-later for this project, their own contributions can be included under that route insofar as they hold the relevant copyright. Prior GPL distribution does not by itself prevent an additional license grant by the rightsholder. Preserve the Suite-origin notices and distinguish any other contributors or third-party components; this is not blanket permission to relicense the entire OCS repository.
+
+The earlier categorical exclusion of all OCS adaptation code is superseded for the user's own contributions. Source-level authorship/coverage checks remain part of the extraction record, not a demand for a new blanket upstream agreement.
