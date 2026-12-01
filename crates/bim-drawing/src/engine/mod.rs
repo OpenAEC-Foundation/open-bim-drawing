@@ -1,6 +1,7 @@
 mod cut;
 mod edges;
 pub(crate) mod source;
+mod visibility;
 pub(crate) struct RawSegment {
     pub ends: [[f64; 3]; 2],
     pub contributors: Vec<AttributionIndex>,
@@ -15,27 +16,20 @@ pub(crate) fn length([a, b]: [[f64; 3]; 2]) -> f64 {
 use crate::{input::*, output::*, validate::failure};
 pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     let s = r.input.scene;
-    if (0..s.batch_count()).any(|i| {
-        let b = s.batch(BatchHandle(i)).unwrap();
-        !b.triangles.is_empty() && b.participation.occlude
-    }) {
-        return Err(failure(
-            r,
-            "input.unsupported_request",
-            "Geometry stages are not yet implemented",
-        ));
-    }
     let mut t = source::build_tables(s);
     let stage = cut::cut(r, &mut t)?;
     let mut diagnostics = stage.diagnostics;
     let projected = edges::feature_edges(r, &mut t)?;
     diagnostics.extend(projected.diagnostics);
+    let visible = visibility::visible(r, projected.segments)?;
+    diagnostics.extend(visible.stage.diagnostics);
     let segments: Vec<_> = stage
         .segments
         .into_iter()
         .map(|s| (s, ProjectionRole::Cut))
         .chain(
-            projected
+            visible
+                .stage
                 .segments
                 .into_iter()
                 .map(|s| (s, ProjectionRole::Projected)),
@@ -142,7 +136,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
             bounds,
             coverage,
             completion: Completion::Complete,
-            visibility: VisibilityEvaluation::NotNeeded,
+            visibility: visible.evaluation,
         },
         diagnostics,
     })

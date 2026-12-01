@@ -1,4 +1,97 @@
 mod support;
+#[test]
+fn below_cut_projects() {
+    let mut s = FixtureScene::cube();
+    s.view.frame.origin_metres[2] = 2.;
+    s.view.depth_metres = 3.;
+    s.batches[0].flags = Participation {
+        cut: true,
+        project: true,
+        occlude: true,
+    };
+    let v = project(s.request("below")).unwrap().view;
+    assert!(lines(&v, ProjectionRole::Cut).is_empty());
+    assert!(!lines(&v, ProjectionRole::Projected).is_empty());
+    assert_eq!(sources_at(&v, [0.25, 0.]), ["S:A"]);
+    assert!(matches!(v.visibility, VisibilityEvaluation::DepthRaster(_)));
+}
+fn occlusion_scene() -> FixtureScene {
+    let mut s = FixtureScene::empty();
+    s.ids.push("B".into());
+    s.add(
+        vec![0., 0., -1., 10., 0., -1., 0., -1., -1.],
+        vec![0, 1, 2],
+        0,
+    );
+    s.batches[0].flags = Participation {
+        cut: false,
+        project: true,
+        occlude: false,
+    };
+    s.add(
+        vec![4., -2., -0.1, 6., -2., -0.1, 6., 2., -0.1, 4., 2., -0.1],
+        vec![0, 1, 2, 0, 2, 3],
+        1,
+    );
+    s.batches[1].flags = Participation {
+        cut: false,
+        project: false,
+        occlude: true,
+    };
+    s
+}
+#[test]
+fn near_face_hides_back_edge() {
+    let s = occlusion_scene();
+    let v = project(s.request("hidden")).unwrap().view;
+    assert_eq!(sources_at(&v, [2., 0.]), ["S:A"]);
+    assert!(sources_at(&v, [5., 0.]).is_empty());
+    assert_eq!(sources_at(&v, [8., 0.]), ["S:A"]);
+}
+#[test]
+fn occluder_only_emits_no_own_lines() {
+    let s = occlusion_scene();
+    let v = project(s.request("occluder")).unwrap().view;
+    assert!(v
+        .attributions
+        .iter()
+        .all(|a| a.origin.object == ObjectIndex(0)));
+    assert_eq!(v.coverage[1].projection, WorkStatus::NotRequested);
+    assert_eq!(v.coverage[1].occlusion, WorkStatus::Complete);
+}
+#[test]
+fn crossing_slab_faces_are_clipped() {
+    let mut s = occlusion_scene();
+    s.meshes[1].0[2] = 1.;
+    s.meshes[1].0[5] = -3.;
+    s.meshes[1].0[8] = -3.;
+    let v = project(s.request("cross")).unwrap().view;
+    assert!(v
+        .segments
+        .iter()
+        .flat_map(|s| s.ends_metres)
+        .flatten()
+        .all(f64::is_finite));
+}
+#[test]
+fn outside_faces_do_not_index_outside_raster() {
+    let mut s = occlusion_scene();
+    for p in s.meshes[1].0.chunks_mut(3) {
+        p[0] += 1e6;
+    }
+    let v = project(s.request("outside")).unwrap().view;
+    assert_eq!(sources_at(&v, [5., 0.]), ["S:A"]);
+}
+#[test]
+fn empty_projection_is_complete() {
+    let mut s = FixtureScene::quad();
+    s.view.frame.origin_metres[2] = -10.;
+    s.batches[0].flags.occlude = true;
+    let v = project(s.request("empty")).unwrap().view;
+    assert!(v.segments.is_empty());
+    assert_eq!(v.completion, Completion::Complete);
+    assert!(matches!(v.visibility, VisibilityEvaluation::NotNeeded));
+}
 use bim_drawing::{input::*, output::*, project};
 use support::*;
 #[test]
