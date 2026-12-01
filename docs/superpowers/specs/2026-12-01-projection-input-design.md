@@ -552,9 +552,11 @@ dependency or minimum Rust version is selected by this proposal.
 
 ## Next design step
 
-Design `ProjectedView` and the diagnostic/report boundary against this input.
-Then work through old/new result examples to inspect whether enough attribution
-survives to support correspondence. Those examples may expose a need to revise
-this proposal, particularly optional feature identities and attribution at
-material/style boundaries. Do not freeze or implement the public API before
-that joint input/output review. Correspondence matching remains unimplemented.
+The companion [ProjectedView proposal](2026-12-01-projected-view-design.md) defines
+owned results and the diagnostic/report boundary. Its additional request-context
+wrapper carries result/view/recipe identities without changing `ProjectionScene`.
+The [manual continuity examples](2026-12-01-projected-view-continuity-examples.md)
+inspect whether enough attribution survives to support correspondence, including
+the limits of absent durable internal feature identities. Do not freeze or
+implement the public API before the joint input/output review. Correspondence
+matching and automated continuity tests remain unimplemented.
