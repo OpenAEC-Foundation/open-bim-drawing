@@ -178,6 +178,7 @@ The current input/output proposals are documented separately from implementation
 - [ProjectedView output and optional derivation evidence](docs/superpowers/specs/2026-12-01-projected-view-design.md).
 - [Manual continuity examples and information limits](docs/superpowers/specs/2026-12-01-projected-view-continuity-examples.md).
 - [Compatibility with existing Suite and OCS implementations](docs/superpowers/specs/2026-12-01-projection-consumer-compatibility.md).
+- [First floor-plan slice implementation plan](docs/superpowers/plans/2026-12-01-first-floor-plan-slice.md).
 
 The concrete first output uses straight segments with source attribution.
 Retained derivations are optional; analytic curves and correspondence algorithms
