@@ -1,3 +1,4 @@
+mod consolidate;
 mod cut;
 mod edges;
 pub(crate) mod source;
@@ -23,23 +24,9 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     diagnostics.extend(projected.diagnostics);
     let visible = visibility::visible(r, projected.segments)?;
     diagnostics.extend(visible.stage.diagnostics);
-    let segments: Vec<_> = stage
-        .segments
-        .into_iter()
-        .map(|s| (s, ProjectionRole::Cut))
-        .chain(
-            visible
-                .stage
-                .segments
-                .into_iter()
-                .map(|s| (s, ProjectionRole::Projected)),
-        )
-        .map(|(s, role)| DrawingSegment {
-            ends_metres: s.ends.map(|p| [p[0], p[1]]),
-            role,
-            contributors: s.contributors,
-        })
-        .collect();
+    let consolidated = consolidate::consolidate(r, stage.segments, visible.stage.segments, &t)?;
+    diagnostics.extend(consolidated.diagnostics);
+    let segments = consolidated.segments;
     let bounds = segments
         .iter()
         .flat_map(|s| s.ends_metres)

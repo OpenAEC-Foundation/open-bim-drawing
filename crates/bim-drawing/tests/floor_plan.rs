@@ -1,4 +1,107 @@
 mod support;
+fn overlap() -> FixtureScene {
+    let mut s = FixtureScene::triangle();
+    s.ids.push("B".into());
+    s.add(vec![4., 0., -1., 4., 0., 1., 16., 0., 1.], vec![0, 1, 2], 1);
+    s
+}
+#[test]
+fn partial_overlap_has_exact_sources() {
+    let s = overlap();
+    let v = project(s.request("overlap")).unwrap().view;
+    assert_eq!(sources_at(&v, [2., 0.]), ["S:A"]);
+    assert_eq!(sources_at(&v, [5., 0.]), ["S:A", "S:B"]);
+    assert_eq!(sources_at(&v, [8., 0.]), ["S:B"]);
+    assert_eq!(v.segments.len(), 3);
+    for segment in &v.segments {
+        assert!(
+            segment.contributors.len()
+                == if segment.ends_metres[0][0] == 4. {
+                    2
+                } else {
+                    1
+                }
+        );
+    }
+    assert!(v.derivations.is_none());
+}
+#[test]
+fn coincident_cut_collects_both_sources() {
+    let mut s = overlap();
+    s.meshes[1] = s.meshes[0].clone();
+    let v = project(s.request("same")).unwrap().view;
+    assert_eq!(v.segments.len(), 1);
+    assert_eq!(v.segments[0].contributors.len(), 2);
+}
+#[test]
+fn conflicting_styles_are_retained_and_diagnosed() {
+    let mut s = overlap();
+    s.batches[0].style = Some("heavy".into());
+    s.batches[1].style = Some("light".into());
+    let r = project(s.request("conflict")).unwrap();
+    assert!(r
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "presentation.conflict"));
+    assert_eq!(r.view.attributions.len(), 2);
+}
+#[test]
+fn cut_and_projected_roles_do_not_collapse() {
+    let mut s = FixtureScene::cube();
+    s.batches[0].flags.project = true;
+    let v = project(s.request("roles")).unwrap().view;
+    assert!(!lines(&v, ProjectionRole::Cut).is_empty());
+    assert!(!lines(&v, ProjectionRole::Projected).is_empty());
+}
+#[test]
+fn reordered_input_handles_keep_source_keys() {
+    let mut s = overlap();
+    let a = project(s.request("first")).unwrap().view;
+    s.ids.swap(0, 1);
+    s.meshes.swap(0, 1);
+    s.batches.swap(0, 1);
+    for b in &mut s.batches {
+        b.object = 1 - b.object;
+        b.mesh = 1 - b.mesh;
+    }
+    let b = project(s.request("second")).unwrap().view;
+    for x in [2., 5., 8.] {
+        assert_eq!(sources_at(&a, [x, 0.]), sources_at(&b, [x, 0.]));
+    }
+}
+#[test]
+fn rebasing_and_units_preserve_world_lines() {
+    let mut s = FixtureScene::triangle();
+    s.origin = [1e6, 2e6, 0.];
+    let a = project(s.request("metres")).unwrap().view;
+    for p in &mut s.meshes[0].0 {
+        *p *= 1000.;
+    }
+    s.batches[0].placement.metres_per_unit = 0.001;
+    s.f32_meshes = Some(
+        s.meshes
+            .iter()
+            .map(|(p, i)| (p.iter().map(|x| *x as f32).collect(), i.clone()))
+            .collect(),
+    );
+    let b = project(s.request("mm")).unwrap().view;
+    assert_eq!(
+        lines(&a, ProjectionRole::Cut),
+        lines(&b, ProjectionRole::Cut)
+    );
+    s.f32_meshes = None;
+    s.origin[0] += 10.;
+    s.batches[0].placement.translation_metres[0] = -10.;
+    s.view.frame.origin_metres[0] -= 10.;
+    let b = project(s.request("rebased")).unwrap().view;
+    for (a, b) in lines(&a, ProjectionRole::Cut)
+        .iter()
+        .flatten()
+        .zip(lines(&b, ProjectionRole::Cut).iter().flatten())
+    {
+        assert!((1e6 + a[0] - (s.origin[0] + s.view.frame.origin_metres[0] + b[0])).abs() < 1e-8);
+    }
+}
 #[test]
 fn below_cut_projects() {
     let mut s = FixtureScene::cube();
