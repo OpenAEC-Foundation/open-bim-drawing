@@ -29,6 +29,33 @@ pub(crate) struct SourceTables {
     pub materials: Vec<SourceMaterial>,
     pub attributions: Vec<Attribution>,
 }
+impl SourceTables {
+    pub fn attribution(&mut self, b: &BatchRef<'_>, kind: DerivationKind) -> AttributionIndex {
+        let a = Attribution {
+            kind,
+            origin: Origin {
+                object: ObjectIndex(b.object.0),
+                part: b.part.map(Into::into),
+                material: b.material.map(|m| MaterialIndex(m.0)),
+            },
+            presentation: Presentation {
+                tone: b.presentation.tone,
+                style: match kind {
+                    DerivationKind::CutIntersection => b.presentation.cut_style,
+                    _ => b.presentation.projected_style,
+                }
+                .map(str::to_owned),
+            },
+        };
+        if let Some(i) = self.attributions.iter().position(|v| *v == a) {
+            AttributionIndex(i)
+        } else {
+            let i = self.attributions.len();
+            self.attributions.push(a);
+            AttributionIndex(i)
+        }
+    }
+}
 pub(crate) fn build_tables(s: &dyn ProjectionScene) -> SourceTables {
     SourceTables {
         sources: (0..s.source_count())

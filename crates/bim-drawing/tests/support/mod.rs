@@ -28,6 +28,23 @@ pub fn placement() -> Placement {
     }
 }
 impl FixtureScene {
+    pub fn cube() -> Self {
+        let mut s = Self::empty();
+        s.add(
+            vec![
+                0., 0., 0., 1., 0., 0., 1., 1., 0., 0., 1., 0., 0., 0., 1., 1., 0., 1., 1., 1., 1.,
+                0., 1., 1.,
+            ],
+            vec![
+                0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2,
+                7, 6, 3, 0, 4, 3, 4, 7,
+            ],
+            0,
+        );
+        s.view.frame.origin_metres = [0., 0., 0.5];
+        s.view.depth_metres = 1.;
+        s
+    }
     pub fn empty() -> Self {
         Self {
             meshes: vec![],
