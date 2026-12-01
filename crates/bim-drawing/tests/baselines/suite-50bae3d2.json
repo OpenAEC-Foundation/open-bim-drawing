@@ -1,0 +1,567 @@
+{
+  "base_sha": "50bae3d24f4df55fe47ed739ac4cf4d2c826fa96",
+  "cases": [
+    {
+      "cut": [],
+      "id": "empty",
+      "projected": []
+    },
+    {
+      "cut": [
+        {
+          "ends_metres": [
+            [
+              1.0,
+              0.0
+            ],
+            [
+              0.5,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.5,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              0.5
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              0.5
+            ],
+            [
+              1.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.5,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.5,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.5
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.5
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        }
+      ],
+      "id": "box_cut",
+      "projected": [
+        {
+          "ends_metres": [
+            [
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        }
+      ]
+    },
+    {
+      "cut": [],
+      "id": "below_cut",
+      "projected": [
+        {
+          "ends_metres": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              1.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              0.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.9996744990348816
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        }
+      ]
+    },
+    {
+      "cut": [],
+      "id": "flat_quad",
+      "projected": [
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              0.0
+            ],
+            [
+              1.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              1.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "sources": null
+        }
+      ]
+    },
+    {
+      "cut": [
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              4.0,
+              0.0
+            ],
+            [
+              10.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        }
+      ],
+      "id": "overlap",
+      "projected": [
+        {
+          "ends_metres": [
+            [
+              10.0,
+              0.0
+            ],
+            [
+              4.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              6.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        }
+      ]
+    },
+    {
+      "cut": [
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              6.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        }
+      ],
+      "id": "coincident",
+      "projected": []
+    },
+    {
+      "cut": [],
+      "id": "occlusion",
+      "projected": [
+        {
+          "ends_metres": [
+            [
+              10.0,
+              0.0
+            ],
+            [
+              6.003885746002197,
+              -0.3996114134788513
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              3.99935245513916,
+              -0.600064754486084
+            ],
+            [
+              0.0,
+              -1.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              6.0,
+              -2.0
+            ],
+            [
+              6.0,
+              2.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.9973959922790527,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              5.9993486404418945,
+              0.0
+            ],
+            [
+              10.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              4.0,
+              -2.0
+            ],
+            [
+              6.0,
+              -2.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              0.0,
+              -1.0
+            ],
+            [
+              0.0,
+              0.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              6.0,
+              2.0
+            ],
+            [
+              4.0,
+              2.0
+            ]
+          ],
+          "sources": null
+        },
+        {
+          "ends_metres": [
+            [
+              4.0,
+              2.0
+            ],
+            [
+              4.0,
+              -2.0
+            ]
+          ],
+          "sources": null
+        }
+      ]
+    }
+  ],
+  "consumer": "suite",
+  "files": {
+    "src/drawing.rs": "9d62beac6c2cb874eac0dde5433023168a929b06b257c34d62913f1a9a8cc8ab",
+    "src/drawing/shared_floor_plan_compat.rs": "cb4d9b24c329734bc21669cac51e9fce9c4238ac4d76c5cba93d75122964a203",
+    "src/model.rs": "454ce73c8a76ec096f6a5d74913850b7c86640fe529d89d9d757e5847aaf89f1"
+  },
+  "fixture_sha256": "9bb471b087d0a1e867a1711dacc26fb390e1ff62fefc864938df36ce0b8ae173",
+  "originals": {
+    "src/drawing.rs": "c5d44bdcc2aceb8283b1e178680ca32774e9528830bb8d8f5985e6f870ffdf59",
+    "src/model.rs": "454ce73c8a76ec096f6a5d74913850b7c86640fe529d89d9d757e5847aaf89f1"
+  },
+  "profile": {
+    "absolute_bias_metres": 0.02,
+    "crease_degrees": 20,
+    "cut_min_segment_metres": 0.0,
+    "edge_samples_per_pixel": 1.5,
+    "edge_snap_metres": 0.0001,
+    "long_side_pixels": 2048,
+    "min_pixel_metres": 0.0001,
+    "min_segment_metres": 0.0001,
+    "pixel_bias": 4
+  },
+  "schema": 1,
+  "source_attribution": false,
+  "verifier_sha256": "ff42cbd7954ff34f66696c085b4bbc118052e32fbbf7dc8e794a0d0526018cf9"
+}

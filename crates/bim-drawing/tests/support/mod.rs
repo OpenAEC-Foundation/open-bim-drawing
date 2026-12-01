@@ -11,6 +11,9 @@ pub struct Batch {
     pub seam: Option<SeamGroup>,
 }
 pub struct FixtureScene {
+    pub sources: Vec<(String, String)>,
+    pub object_sources: Vec<usize>,
+    pub materials: Vec<(usize, String)>,
     pub meshes: Vec<(Vec<f64>, Vec<u32>)>,
     pub batches: Vec<Batch>,
     pub ids: Vec<String>,
@@ -28,6 +31,95 @@ pub fn placement() -> Placement {
     }
 }
 impl FixtureScene {
+    pub fn case(id: &str) -> Self {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../fixtures/cases.json")).unwrap();
+        assert_eq!(data["schema"], 1);
+        let c = data["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == id)
+            .expect("known fixture ID");
+        let mut s = Self::empty();
+        s.sources = c["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                (
+                    p["id"].as_str().unwrap().to_owned(),
+                    p["revision"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        s.object_sources = c["objects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["source"].as_u64().unwrap() as usize)
+            .collect();
+        s.materials = c["materials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| {
+                (
+                    o["source"].as_u64().unwrap() as usize,
+                    o["id"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        s.ids = c["objects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["id"].as_str().unwrap().to_owned())
+            .collect();
+        for m in c["meshes"].as_array().unwrap() {
+            s.meshes.push((
+                m["positions"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| p.as_f64().unwrap() as f32 as f64)
+                    .collect(),
+                m["indices"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|i| i.as_u64().unwrap() as u32)
+                    .collect(),
+            ));
+        }
+        s.f32_meshes = Some(
+            s.meshes
+                .iter()
+                .map(|(p, i)| (p.iter().map(|x| *x as f32).collect(), i.clone()))
+                .collect(),
+        );
+        for b in c["batches"].as_array().unwrap() {
+            s.batches.push(Batch {
+                mesh: b["mesh"].as_u64().unwrap() as usize,
+                range: b["triangles"][0].as_u64().unwrap() as usize
+                    ..b["triangles"][1].as_u64().unwrap() as usize,
+                object: b["object"].as_u64().unwrap() as usize,
+                material: b["material"].as_u64().map(|i| i as usize),
+                placement: placement(),
+                flags: Participation {
+                    cut: b["cut"].as_bool().unwrap(),
+                    project: b["project"].as_bool().unwrap(),
+                    occlude: b["occlude"].as_bool().unwrap(),
+                },
+                style: None,
+                seam: None,
+            });
+        }
+        s.view.frame.origin_metres =
+            std::array::from_fn(|k| c["view"]["origin_metres"][k].as_f64().unwrap());
+        s.view.depth_metres = c["view"]["depth_metres"].as_f64().unwrap();
+        s
+    }
     pub fn quad() -> Self {
         let mut s = Self::empty();
         s.add(
@@ -61,6 +153,9 @@ impl FixtureScene {
     }
     pub fn empty() -> Self {
         Self {
+            sources: vec![("S".into(), "1".into())],
+            object_sources: vec![0],
+            materials: vec![(0, "concrete".into())],
             meshes: vec![],
             batches: vec![],
             ids: vec!["A".into()],
@@ -161,42 +256,42 @@ impl ProjectionScene for FixtureScene {
         }
     }
     fn source_count(&self) -> usize {
-        1
+        self.sources.len()
     }
     fn source(&self, id: SourceHandle) -> Option<SourceRef<'_>> {
-        (id.0 == 0).then_some(SourceRef {
+        self.sources.get(id.0).map(|(value, revision)| SourceRef {
             identity: PersistentIdRef {
                 scheme: "fixture",
-                value: "S",
+                value,
             },
-            revision: "1",
+            revision,
         })
     }
     fn object_count(&self) -> usize {
         self.ids.len()
     }
     fn object(&self, id: ObjectHandle) -> Option<ObjectRef<'_>> {
-        self.ids.get(id.0).map(|id| ObjectRef {
-            source: SourceHandle(0),
+        self.ids.get(id.0).map(|value| ObjectRef {
+            source: SourceHandle(self.object_sources.get(id.0).copied().unwrap_or(0)),
             identity: if self.local {
-                IdentityRef::SnapshotLocal(id)
+                IdentityRef::SnapshotLocal(value)
             } else {
                 IdentityRef::Persistent(PersistentIdRef {
                     scheme: "fixture",
-                    value: id,
+                    value,
                 })
             },
         })
     }
     fn material_count(&self) -> usize {
-        1
+        self.materials.len()
     }
     fn material(&self, id: MaterialHandle) -> Option<MaterialRef<'_>> {
-        (id.0 == 0).then_some(MaterialRef {
-            source: SourceHandle(0),
+        self.materials.get(id.0).map(|(source, value)| MaterialRef {
+            source: SourceHandle(*source),
             identity: IdentityRef::Persistent(PersistentIdRef {
                 scheme: "fixture",
-                value: "concrete",
+                value,
             }),
         })
     }

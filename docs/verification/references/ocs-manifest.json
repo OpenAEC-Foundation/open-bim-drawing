@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "consumer": "ocs",
+  "base_sha": "f50150bf4bda58d18b9e7376ae480d23ede67721",
+  "checkout_head": "f50150bf4bda58d18b9e7376ae480d23ede67721",
+  "repo": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan-consumers\\ocs",
+  "files": {
+    "crates/ocs_io/src/ifc_plan/mod.rs": "9e77f80167f09e6a49d1dddf1921a966ddb491908f9caa3068b16bfc2fe120fc",
+    "crates/ocs_io/src/ifc_plan/section.rs": "5b7a1caf1308373becce1bd0a1d2c1de864690086044356f21874460e6ffadce",
+    "crates/ocs_io/src/ifc_plan/shared_floor_plan_compat.rs": "97aa2f5c8db2a91754c355c20af584614b44e91ec8da2e892d9c003a69ddbbe0"
+  },
+  "originals": {
+    "crates/ocs_io/src/ifc_plan/mod.rs": "a0f8ffdbd33a5cfb7c960637a54af69427f18a5a689a07ccf0a8ad76d8761e19",
+    "crates/ocs_io/src/ifc_plan/section.rs": "5b7a1caf1308373becce1bd0a1d2c1de864690086044356f21874460e6ffadce"
+  },
+  "kernels": [
+    "crates/ocs_io/src/ifc_plan/mod.rs",
+    "crates/ocs_io/src/ifc_plan/section.rs"
+  ],
+  "helpers": [
+    "crates/ocs_io/src/ifc_plan/shared_floor_plan_compat.rs"
+  ],
+  "declaration": "\n#[cfg(test)]\nmod shared_floor_plan_compat;\n",
+  "fixtures": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\crates\\bim-drawing\\tests\\fixtures\\cases.json",
+  "fixture_sha256": "9bb471b087d0a1e867a1711dacc26fb390e1ff62fefc864938df36ce0b8ae173",
+  "case_ids": [
+    "empty",
+    "box_cut",
+    "below_cut",
+    "flat_quad",
+    "overlap",
+    "coincident",
+    "occlusion"
+  ],
+  "output": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\compat-runs\\ocs.json",
+  "profile": {
+    "edge_snap_metres": 0.0001,
+    "min_segment_metres": 0.0001,
+    "cut_min_segment_metres": 0.0,
+    "crease_degrees": 20,
+    "long_side_pixels": 2048,
+    "min_pixel_metres": 0.0001,
+    "absolute_bias_metres": 0.02,
+    "pixel_bias": 4,
+    "edge_samples_per_pixel": 1.5
+  },
+  "verifier": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\scripts\\compat_manifest.py",
+  "verifier_sha256": "ff42cbd7954ff34f66696c085b4bbc118052e32fbbf7dc8e794a0d0526018cf9"
+}

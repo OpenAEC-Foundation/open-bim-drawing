@@ -26,7 +26,26 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     diagnostics.extend(visible.stage.diagnostics);
     let consolidated = consolidate::consolidate(r, stage.segments, visible.stage.segments, &t)?;
     diagnostics.extend(consolidated.diagnostics);
-    let segments = consolidated.segments;
+    let mut segments = consolidated.segments;
+    // Default output retains only visible attribution, not a candidate archive.
+    let used: std::collections::BTreeSet<_> = segments
+        .iter()
+        .flat_map(|s| s.contributors.iter().map(|c| c.0))
+        .collect();
+    let mut remap = vec![0; t.attributions.len()];
+    let mut kept = Vec::with_capacity(used.len());
+    for (i, a) in std::mem::take(&mut t.attributions).into_iter().enumerate() {
+        if used.contains(&i) {
+            remap[i] = kept.len();
+            kept.push(a);
+        }
+    }
+    t.attributions = kept;
+    for segment in &mut segments {
+        for contributor in &mut segment.contributors {
+            contributor.0 = remap[contributor.0];
+        }
+    }
     let bounds = segments
         .iter()
         .flat_map(|s| s.ends_metres)
@@ -101,7 +120,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
                             scheme: "crate".into(),
                             value: "bim-drawing".into(),
                         },
-                        revision: env!("CARGO_PKG_VERSION").into(),
+                        revision: env!("BIM_DRAWING_BUILD_REVISION").into(),
                     },
                     semantics: RevisionedId {
                         identity: PersistentId {

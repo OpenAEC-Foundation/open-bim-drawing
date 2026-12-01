@@ -375,4 +375,3 @@ fn cross(corners: [[f32; 3]; 3], z: f32) -> Option<Segment> {
     let [a, b] = points[..] else { return None };
     (a != b).then_some([a, b])
 }
-

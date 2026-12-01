@@ -1,4 +1,5 @@
 // Suite/OCS scene-level welded adjacency, adapted to borrowed batches and f64.
+// Modified 2026-12-01 for occurrence handling and direct attribution.
 // LGPL-3.0-or-later; see docs/provenance/first-floor-plan-slice.md.
 use super::*;
 use std::collections::BTreeMap;
@@ -41,13 +42,14 @@ pub(crate) fn feature_edges(
         let placement: Vec<_> = std::iter::once(b.placement.metres_per_unit)
             .chain(b.placement.linear.into_iter().flatten())
             .chain(b.placement.translation_metres)
-            .map(f64::to_bits)
+            .map(|v| if v == 0. { 0 } else { v.to_bits() })
             .collect();
+        let mesh = r.input.scene.mesh(b.mesh).unwrap();
         for t in b.triangles.clone() {
             let f = occurrences
                 .entry((b.object.0, b.mesh.0, t, placement.clone()))
                 .or_insert_with(|| Face {
-                    c: cut::triangle(r, &b, t),
+                    c: cut::triangle(r, &b, &mesh, t),
                     batches: vec![],
                 });
             f.batches.push(i);

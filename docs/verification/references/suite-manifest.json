@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "consumer": "suite",
+  "base_sha": "50bae3d24f4df55fe47ed739ac4cf4d2c826fa96",
+  "checkout_head": "50bae3d24f4df55fe47ed739ac4cf4d2c826fa96",
+  "repo": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan-consumers\\suite",
+  "files": {
+    "src/drawing.rs": "9d62beac6c2cb874eac0dde5433023168a929b06b257c34d62913f1a9a8cc8ab",
+    "src/model.rs": "454ce73c8a76ec096f6a5d74913850b7c86640fe529d89d9d757e5847aaf89f1",
+    "src/drawing/shared_floor_plan_compat.rs": "cb4d9b24c329734bc21669cac51e9fce9c4238ac4d76c5cba93d75122964a203"
+  },
+  "originals": {
+    "src/drawing.rs": "c5d44bdcc2aceb8283b1e178680ca32774e9528830bb8d8f5985e6f870ffdf59",
+    "src/model.rs": "454ce73c8a76ec096f6a5d74913850b7c86640fe529d89d9d757e5847aaf89f1"
+  },
+  "kernels": [
+    "src/drawing.rs",
+    "src/model.rs"
+  ],
+  "helpers": [
+    "src/drawing/shared_floor_plan_compat.rs"
+  ],
+  "declaration": "\n#[cfg(test)]\nmod shared_floor_plan_compat;\n",
+  "fixtures": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\crates\\bim-drawing\\tests\\fixtures\\cases.json",
+  "fixture_sha256": "9bb471b087d0a1e867a1711dacc26fb390e1ff62fefc864938df36ce0b8ae173",
+  "case_ids": [
+    "empty",
+    "box_cut",
+    "below_cut",
+    "flat_quad",
+    "overlap",
+    "coincident",
+    "occlusion"
+  ],
+  "output": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\compat-runs\\suite.json",
+  "profile": {
+    "edge_snap_metres": 0.0001,
+    "min_segment_metres": 0.0001,
+    "cut_min_segment_metres": 0.0,
+    "crease_degrees": 20,
+    "long_side_pixels": 2048,
+    "min_pixel_metres": 0.0001,
+    "absolute_bias_metres": 0.02,
+    "pixel_bias": 4,
+    "edge_samples_per_pixel": 1.5
+  },
+  "verifier": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\scripts\\compat_manifest.py",
+  "verifier_sha256": "ff42cbd7954ff34f66696c085b4bbc118052e32fbbf7dc8e794a0d0526018cf9"
+}

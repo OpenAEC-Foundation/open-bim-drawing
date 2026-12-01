@@ -1,0 +1,3 @@
+
+#[cfg(test)]
+mod shared_floor_plan_compat;

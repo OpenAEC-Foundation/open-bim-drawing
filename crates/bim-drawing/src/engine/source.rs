@@ -28,6 +28,7 @@ pub(crate) struct SourceTables {
     pub objects: Vec<SourceObject>,
     pub materials: Vec<SourceMaterial>,
     pub attributions: Vec<Attribution>,
+    interned: std::collections::HashMap<Attribution, AttributionIndex>,
 }
 impl SourceTables {
     pub fn attribution(&mut self, b: &BatchRef<'_>, kind: DerivationKind) -> AttributionIndex {
@@ -47,10 +48,11 @@ impl SourceTables {
                 .map(str::to_owned),
             },
         };
-        if let Some(i) = self.attributions.iter().position(|v| *v == a) {
-            AttributionIndex(i)
+        if let Some(i) = self.interned.get(&a) {
+            *i
         } else {
             let i = self.attributions.len();
+            self.interned.insert(a.clone(), AttributionIndex(i));
             self.attributions.push(a);
             AttributionIndex(i)
         }
@@ -86,5 +88,6 @@ pub(crate) fn build_tables(s: &dyn ProjectionScene) -> SourceTables {
             })
             .collect(),
         attributions: vec![],
+        interned: std::collections::HashMap::new(),
     }
 }

@@ -1,10 +1,15 @@
 // Adapted from Suite drawing.rs and Bjorn Fidder's OCS section.rs adaptation.
+// Modified 2026-12-01 for borrowed scene batches, f64 geometry and direct attribution.
 // LGPL-3.0-or-later; see docs/provenance/first-floor-plan-slice.md.
 use super::*;
-pub(crate) fn triangle(r: &ProjectionRequest<'_>, b: &BatchRef<'_>, t: usize) -> [[f64; 3]; 3] {
-    let m = r.input.scene.mesh(b.mesh).unwrap();
+pub(crate) fn triangle(
+    r: &ProjectionRequest<'_>,
+    b: &BatchRef<'_>,
+    m: &MeshRef<'_>,
+    t: usize,
+) -> [[f64; 3]; 3] {
     std::array::from_fn(|k| {
-        let p = crate::validate::placed(&m, &b.placement, m.indices[3 * t + k] as usize);
+        let p = crate::validate::placed(m, &b.placement, m.indices[3 * t + k] as usize);
         let o = r.input.view.frame.origin_metres;
         [p[0] - o[0], p[1] - o[1], o[2] - p[2]]
     })
@@ -19,8 +24,10 @@ pub(crate) fn cut(
         if !b.participation.cut {
             continue;
         }
+        let mesh = r.input.scene.mesh(b.mesh).unwrap();
+        let mut attribution = None;
         for t in b.triangles.clone() {
-            let c = triangle(r, &b, t);
+            let c = triangle(r, &b, &mesh, t);
             let above = c.map(|p| p[2] <= 0.);
             let mut points = vec![];
             for k in 0..3 {
@@ -36,7 +43,9 @@ pub(crate) fn cut(
             {
                 segments.push(RawSegment {
                     ends: [points[0], points[1]],
-                    contributors: vec![tables.attribution(&b, DerivationKind::CutIntersection)],
+                    contributors: vec![*attribution.get_or_insert_with(|| {
+                        tables.attribution(&b, DerivationKind::CutIntersection)
+                    })],
                 });
             }
         }

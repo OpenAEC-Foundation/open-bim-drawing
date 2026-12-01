@@ -25,6 +25,13 @@ pub(crate) fn consolidate(
         for s in raw {
             let [a, b] = s.ends;
             let len = length(s.ends);
+            if !len.is_finite() {
+                return Err(failure(
+                    r,
+                    "projection.resource_limit",
+                    "Segment extent exceeds finite arithmetic",
+                ));
+            }
             if len <= r.input.options.tolerances.min_segment_metres {
                 continue;
             }
@@ -34,6 +41,13 @@ pub(crate) fn consolidate(
             }
             let n = [-d[1], d[0]];
             let offset = n[0] * a[0] + n[1] * a[1];
+            if !offset.is_finite() {
+                return Err(failure(
+                    r,
+                    "projection.resource_limit",
+                    "Line offset exceeds finite arithmetic",
+                ));
+            }
             let key = [
                 (d[0] * 1e10).round() as i64,
                 (d[1] * 1e10).round() as i64,
@@ -47,6 +61,13 @@ pub(crate) fn consolidate(
             });
             let u = g.direction[0] * a[0] + g.direction[1] * a[1];
             let v = g.direction[0] * b[0] + g.direction[1] * b[1];
+            if !u.is_finite() || !v.is_finite() {
+                return Err(failure(
+                    r,
+                    "projection.resource_limit",
+                    "Line parameters exceed finite arithmetic",
+                ));
+            }
             for c in s.contributors {
                 g.spans.push((u.min(v), u.max(v), c));
             }

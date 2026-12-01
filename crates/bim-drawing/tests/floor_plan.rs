@@ -1,4 +1,58 @@
 mod support;
+#[test]
+fn signed_zero_does_not_duplicate_one_occurrence() {
+    let mut s = FixtureScene::quad();
+    let mut p = placement();
+    p.translation_metres[1] = -0.;
+    p.linear[0][1] = -0.;
+    s.batches.push(Batch {
+        mesh: 0,
+        range: 0..2,
+        object: 0,
+        material: None,
+        placement: p,
+        flags: s.batches[0].flags.clone(),
+        style: None,
+        seam: None,
+    });
+    let v = project(s.request("signed-zero")).unwrap().view;
+    assert_eq!(v.segments.len(), 4);
+    assert_eq!(sources_at(&v, [0.5, 0.]), ["S:A"]);
+}
+#[test]
+fn coincident_distinct_objects_follow_legacy_face_counting() {
+    let mut s = FixtureScene::quad();
+    s.ids.push("B".into());
+    s.batches.push(Batch {
+        mesh: 0,
+        range: 0..2,
+        object: 1,
+        material: None,
+        placement: placement(),
+        flags: s.batches[0].flags.clone(),
+        style: None,
+        seam: None,
+    });
+    let r = project(s.request("coincident-facets")).unwrap();
+    // Two separately attributed coincident faces are distinct occurrences. Legacy
+    // scene-level counting suppresses their equal-normal edges; do not silently
+    // replace this known limitation with per-object contour extraction.
+    assert!(r.view.segments.is_empty());
+    assert!(r
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "derivation.ambiguous_topology"));
+}
+#[test]
+fn hidden_candidates_are_not_retained_as_attributions() {
+    let mut s = occlusion_scene();
+    s.meshes[1].0 = vec![-2., -2., -0.1, 12., -2., -0.1, 12., 2., -0.1, -2., 2., -0.1];
+    let v = project(s.request("fully-hidden")).unwrap().view;
+    assert!(v.segments.is_empty());
+    assert!(v.attributions.is_empty());
+    assert!(v.derivations.is_none());
+    assert!(matches!(v.visibility, VisibilityEvaluation::DepthRaster(_)));
+}
 fn overlap() -> FixtureScene {
     let mut s = FixtureScene::triangle();
     s.ids.push("B".into());
@@ -56,8 +110,17 @@ fn cut_and_projected_roles_do_not_collapse() {
 #[test]
 fn reordered_input_handles_keep_source_keys() {
     let mut s = overlap();
+    s.sources.push(("T".into(), "2".into()));
+    s.object_sources = vec![0, 1];
+    s.materials.clear();
     let a = project(s.request("first")).unwrap().view;
+    assert_eq!(sources_at(&a, [5., 0.]), ["S:A", "T:B"]);
+    s.sources.swap(0, 1);
     s.ids.swap(0, 1);
+    s.object_sources.swap(0, 1);
+    for source in &mut s.object_sources {
+        *source = 1 - *source;
+    }
     s.meshes.swap(0, 1);
     s.batches.swap(0, 1);
     for b in &mut s.batches {

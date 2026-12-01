@@ -1,3 +1,4 @@
 /target/
 /.superpowers/
 /compat-runs/
+__pycache__/

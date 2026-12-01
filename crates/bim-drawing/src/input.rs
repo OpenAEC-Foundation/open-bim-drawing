@@ -53,6 +53,7 @@ pub struct SceneFrameRef<'a> {
 }
 
 #[derive(Clone, Copy, Debug)]
+/// Tightly packed XYZ scalars; indices address vertices, not scalar offsets.
 pub enum PositionBuffer<'a> {
     F32(&'a [f32]),
     F64(&'a [f64]),
@@ -65,6 +66,8 @@ pub struct MeshRef<'a> {
 }
 
 #[derive(Clone, Debug)]
+/// Row-major affine placement in scene metres:
+/// `p[i] = translation_metres[i] + sum(linear[i][j] * v[j] * metres_per_unit)`.
 pub struct Placement {
     pub metres_per_unit: f64,
     pub linear: [[f64; 3]; 3],
@@ -92,6 +95,8 @@ pub struct PresentationRef<'a> {
 }
 
 #[derive(Clone, Debug)]
+/// One homogeneous attribution/rule range. `triangles` uses half-open triangle
+/// ordinals: `a..b` reads `indices[3*a..3*b]` from the borrowed mesh.
 pub struct BatchRef<'a> {
     pub mesh: MeshHandle,
     pub triangles: Range<usize>,
@@ -104,6 +109,12 @@ pub struct BatchRef<'a> {
     pub seam_group: Option<SeamGroup>,
 }
 
+/// A frozen, evaluated scene: dense tables and every borrowed view must remain
+/// unchanged for the complete `project` call. Lookups do no loading or geometry
+/// evaluation. `Sync` permits shared access; the adapter still owns immutability.
+///
+/// Source identity is persistent; object keys are scoped to that source. Dense
+/// handles and snapshot-local identities are never cross-result matching keys.
 pub trait ProjectionScene: Sync {
     fn revision(&self) -> &str;
     fn frame(&self) -> SceneFrameRef<'_>;

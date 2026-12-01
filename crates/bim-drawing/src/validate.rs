@@ -209,18 +209,38 @@ pub(crate) fn validate(r: &ProjectionRequest<'_>) -> Result<(), ProjectionFailur
             );
         }
         for t in b.triangles.clone() {
-            for j in &m.indices[3 * t..3 * t + 3] {
+            let mut relative = [[0.; 3]; 3];
+            for (k, j) in m.indices[3 * t..3 * t + 3].iter().enumerate() {
                 let q = placed(&m, p, *j as usize);
-                if q.iter().any(|x| !x.is_finite())
-                    || (0..3).any(|k| !(q[k] - v.frame.origin_metres[k]).is_finite())
+                let view_point =
+                    std::array::from_fn::<_, 3, _>(|k| q[k] - v.frame.origin_metres[k]);
+                if q.iter().chain(&view_point).any(|x| !x.is_finite())
+                    || !view_point[0].hypot(view_point[1]).is_finite()
                 {
-                    return err("input.nonfinite_geometry", "Nonfinite transformed vertex");
+                    return err(
+                        "input.nonfinite_geometry",
+                        "Unrepresentable transformed vertex or extent",
+                    );
                 }
-                // Quantized edge keys must not saturate silently.
-                if q.iter()
+                // Keys are computed in view space, including line-normal offsets.
+                if view_point
+                    .iter()
                     .any(|x| (x / o.tolerances.edge_snap_metres).abs() >= i64::MAX as f64)
+                    || view_point[0].hypot(view_point[1]) / o.tolerances.edge_snap_metres
+                        >= i64::MAX as f64
                 {
                     return err("input.invalid_buffer", "Coordinates exceed edge-key range");
+                }
+                relative[k] = view_point;
+            }
+            for k in 0..3 {
+                let d =
+                    std::array::from_fn::<_, 3, _>(|j| relative[k][j] - relative[(k + 1) % 3][j]);
+                if d.iter().any(|x| !x.is_finite()) || !d[0].hypot(d[1]).is_finite() {
+                    return err(
+                        "input.nonfinite_geometry",
+                        "Triangle extent exceeds finite arithmetic",
+                    );
                 }
             }
         }

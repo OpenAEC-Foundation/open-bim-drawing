@@ -1,4 +1,5 @@
 // Suite/OCS depth-raster visibility, adapted to f64 and independent participation.
+// Modified 2026-12-01 for request options, checked raster limits and result metadata.
 // LGPL-3.0-or-later; see docs/provenance/first-floor-plan-slice.md.
 use super::*;
 pub(crate) struct VisibilityOutput {
@@ -41,8 +42,9 @@ pub(crate) fn visible(
         if !b.participation.occlude {
             continue;
         }
+        let mesh = r.input.scene.mesh(b.mesh).unwrap();
         for t in b.triangles.clone() {
-            let c = cut::triangle(r, &b, t);
+            let c = cut::triangle(r, &b, &mesh, t);
             let lo = c.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
             let hi = c.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
             if hi > 0. && lo < r.input.view.depth_metres {

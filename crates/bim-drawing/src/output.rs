@@ -40,6 +40,7 @@ pub struct ProjectionRequest<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+/// The first profile supports `None`; requesting `Derivations` fails explicitly.
 pub enum EvidenceMode {
     None,
     Derivations,
@@ -181,6 +182,8 @@ pub struct DerivationLink {
 }
 
 #[derive(Clone, Debug)]
+/// Visible straight geometry in view-plane metres. Every listed attribution
+/// contributes over this entire span. Partial overlaps are split before output.
 pub struct DrawingSegment {
     pub ends_metres: [[f64; 2]; 2],
     pub role: ProjectionRole,
@@ -237,6 +240,8 @@ pub enum VisibilityEvaluation {
 }
 
 #[derive(Clone, Debug)]
+/// Owned result independent of the input buffers. Table indices are result-local.
+/// Bounds enclose drawing segments only; empty successful output has no bounds.
 pub struct ProjectedView {
     pub generation: GenerationContext,
     pub sources: Vec<SourceSnapshot>,
