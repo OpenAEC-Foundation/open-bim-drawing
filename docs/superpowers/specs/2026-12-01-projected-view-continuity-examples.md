@@ -6,11 +6,24 @@ from an implemented generator or an implemented continuity matcher. Coordinates
 and expected relations are specified by hand. No automated continuity test has
 been run or introduced.
 
+Revised scope: the default output contains visible straight segments with direct
+source attribution, without a derivation archive. Examples mentioning supports,
+depths or parameter links describe the optional `EvidenceMode::Derivations`.
+Their information claims do not apply automatically to the default mode. No
+analytic-curve input, output types or matching implementation is added here.
+
 ## Reading the examples
 
 `S:A` means persistent object A in persistent source S; source revisions are
 separate. `D0`/`L0` are local derivation/segment indices within the result being
 described. Reusing an index label across the two columns is only notation.
+In the revised types, direct sources are looked up through AttributionIndex;
+a drawing-to-derivation reference is a separate DerivationEvidence link, not a
+mandatory field on every visible segment.
+Unless stated otherwise, each illustrated link covers its full visible segment
+(`segment_parameters = [0,1]`); the displayed parameters are the support parameters.
+Links may cover smaller segment subspans when support normalization requires it,
+without changing the default drawing segmentation.
 `[a,b] @ y; d` denotes a support from `(a,y,d)` to `(b,y,d)` in view coordinates.
 Unless specified otherwise, y and depth are zero, kind is `CutIntersection`,
 source/part/material/style are unchanged, completion is Complete, the crop
@@ -211,6 +224,19 @@ would not expose these distinctions.
 
 ## Information check and findings
 
+| Question | Default visible output | With optional derivation evidence |
+| --- | --- | --- |
+| Same visible geometry and persistent sources, despite reordered indices | Contains the necessary visible geometry/source attribution | Also retains the underlying supports. |
+| Visible run shifted, lengthened or split/merged | Can offer geometric candidates under the stated simple premises | Adds pre-visibility support evidence; still no semantic matching proof. |
+| Different planar tessellation | Segment partition may differ; no mandatory full-support normalization | The stated support-normalization target supports example 2. |
+| Opening versus partial/full occlusion | Cannot reliably distinguish from final strokes alone | The retained support distinguishes examples 4 and 6. |
+| Crop versus shortened source geometry | Crop metadata is known, but may be insufficient by itself | Support/link evidence distinguishes the bounded case in example 7. |
+| Overlap with different sources/materials/styles | Direct attribution and contributor-boundary splitting are mandatory | Optional links additionally expose parameter ranges. |
+| Coincident 2D strokes at different depths | Depth is not retained for later inspection | Support depths provide the distinction in example 9. |
+| View-frame rebasing or panning | Context permits coordinate comparison on the cut plane | Per-support depths also reconstruct projected features in 3D. |
+| Symmetric/exchanged internal features | Remains semantically ambiguous | Still ambiguous without durable source feature identity. |
+| Partial result or omitted/unloaded source | Coverage/context limit deletion conclusions | Evidence adds detail, not a full source-membership manifest. |
+
 | Information retained | Cases that need it | Finding |
 | --- | --- | --- |
 | Persistent source/object identity separate from revisions | 1, 3-5, 8-10 | Required for durable source attribution; not a persistent feature ID. |
@@ -222,8 +248,10 @@ would not expose these distinctions.
 | Object coverage and completeness | 6, 9, 13 | Limits what absence can mean. |
 | Durable internal feature identity | 12 | Not available in current input; semantic matching remains underdetermined. |
 
-The proposed output contains evidence for geometric correspondence in the bounded
-examples, including one-to-many and many-to-one relations. It does not guarantee
+The optional evidence output contains additional information for geometric
+correspondence in these bounded examples, including one-to-many and many-to-one
+relations. The lighter default intentionally cannot answer every such question.
+Neither mode guarantees
 automatic continuity for arbitrary BIM edits, semantic feature exchanges or
 defective/incomplete input. No matching score, split/merge edit policy or automated
 assertion is introduced by this inspection. The unresolved semantic cases remain

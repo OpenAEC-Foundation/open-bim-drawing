@@ -17,9 +17,10 @@ model. Existing applications should expose their buffers through adapters.
 Standalone readers may own an intermediate scene implementing the same interface.
 
 This proposal specifies input only: scene access, source identities, geometry,
-placements, participation and an orthographic projection request. `ProjectedView`,
-CAD allocation, correspondence types and continuity examples are a subsequent
-design step. No correspondence algorithm or continuity tests are implemented now.
+placements, participation and an orthographic projection request. The companion
+output design adds direct attribution and optional derivation evidence. Straight
+segments remain the concrete geometry contract; curves are future work.
+No correspondence algorithm or continuity tests are implemented now.
 
 ## Approaches considered
 
@@ -38,7 +39,7 @@ interface; it is not the mandatory storage model.
 ## Basis in existing consumers
 
 The inspected baselines are Open BIM Suite `50bae3d24f4df55fe47ed739ac4cf4d2c826fa96`
-and Open CAD Studio `901c87daa145cd9bd584eb187f0c184343c7b6ea`.
+and Open CAD Studio `f50150bf4bda58d18b9e7376ae480d23ede67721`.
 
 - Suite's [Layer and Model](https://github.com/OpenAEC-Foundation/open-bim-suite/blob/50bae3d24f4df55fe47ed739ac4cf4d2c826fa96/src/model.rs#L13)
   already provide flat `Vec<f32>` positions, `Vec<u32>` triangle indices and
@@ -51,9 +52,9 @@ and Open CAD Studio `901c87daa145cd9bd584eb187f0c184343c7b6ea`.
   prepares filtering, halftone and join groups, then applies hatching and adds
   other drawing content. These application steps must have explicit integration
   boundaries rather than being silently lost during extraction.
-- OCS's [PlanModel and Mesh](https://github.com/HakanSeven12/OpenCADStudio/blob/901c87daa145cd9bd584eb187f0c184343c7b6ea/crates/ocs_io/src/ifc_plan/mod.rs#L33)
+- OCS's [PlanModel and Mesh](https://github.com/HakanSeven12/OpenCADStudio/blob/f50150bf4bda58d18b9e7376ae480d23ede67721/crates/ocs_io/src/ifc_plan/mod.rs#L33)
   already isolate mesh geometry from IFC parsing and CAD materialization. Its
-  [projection function](https://github.com/HakanSeven12/OpenCADStudio/blob/901c87daa145cd9bd584eb187f0c184343c7b6ea/crates/ocs_io/src/ifc_plan/section.rs#L22)
+  [projection function](https://github.com/HakanSeven12/OpenCADStudio/blob/f50150bf4bda58d18b9e7376ae480d23ede67721/crates/ocs_io/src/ifc_plan/section.rs#L22)
   takes mesh slices and carries source handles through generated segments.
 
 The proposed boundary permits reuse of those algorithms. This is a source-based
@@ -335,39 +336,37 @@ runtime ID 17. If a material boundary occurs at triangle 25, expose `20..25` and
 
 ### Adjacency is independent of buffer partitioning
 
-Feature-edge adjacency is evaluated per source object (`ObjectHandle`) in scene
-coordinates, across all of its project-enabled batches and meshes after placement.
-Changing only batch boundaries, mesh buffer partitioning or enumeration order
-must not create/remove geometric feature edges. The edge-snap tolerance governs
-geometric welding; sharing a vertex index is not required for adjacency.
+Adjacency is a geometric algorithm policy, not a consequence of where a buffer
+or attribution range happens to end. For a fixed policy, changing only batch
+boundaries, nonduplicating mesh partitioning or enumeration order must not create
+or remove geometric edges. Welding uses scene positions after placement and the
+edge-snap tolerance, not only shared vertex indices.
 
-Within that domain, coincident triangle facets (the same three snapped scene
-vertex positions) contribute one geometric face to edge-incidence counts, even
-when they are referenced by multiple batches or copied into another mesh buffer.
-Keep the union of attribution/presentation records for that face; duplicates
-must not make a boundary edge appear to have two incident faces. Coplanar adjacent
-triangles form one surface; a boundary or geometric crease can produce a projected
-edge. Material, part or style changes alone do not introduce a projected geometric
-edge in the initial slice; their attribution boundaries still survive for the
-subsequent output design. Material-specific cut processing remains separate.
+Source reinspection changes an earlier recommendation: both existing kernels
+aggregate geometric edges across meshes/layers, not independently per source
+object. The first extraction should preserve that scene-level aggregation as
+its comparison baseline. Per-object contours are a possible later policy,
+requiring explicit qualification; they are not silently imposed by this input
+interface or by the presence of ObjectHandle. Record the selected adjacency and
+duplicate-face policy in the generator semantic profile. Do not implement two
+policies merely to provide a configuration switch in the initial extraction.
 
-Different source objects have separate adjacency domains, including when their
-facets coincide. Do not remove an object's boundary merely because another object
-has a face there. Only explicit seam-group rules may suppress eligible coplanar
-interior seams between objects. Coincident remaining projected edges may later
-be consolidated while retaining their contributors; that is an output operation.
+Repeated attribution of one exact input primitive must not accidentally multiply
+its geometric incidence just because two batches reference it. Preserve all
+attributions while processing that object/mesh-triangle/placement occurrence once.
+Different source objects remain distinct occurrences even when they share one
+mesh and placement; interning equal buffers must not change incidence semantics.
+Separately supplied coincident facets are not automatically proven to be that
+same primitive. The existing face-counting behavior for such duplicate/coincident
+meshes is a required comparison case; a change to it is a named algorithm
+improvement, not an undocumented effect of adapter conversion.
 
-Where inconsistent winding/nonmanifold incidence makes the boundary-versus-crease
-decision ambiguous, retain the affected edge as a candidate and issue a diagnostic
-rather than silently removing it. This conservative policy does not certify
-arbitrary defective meshes as correct solids.
-
-Per-object adjacency is a deliberate proposed semantic choice. The inspected
-kernels aggregate geometric edges across their meshes/layers more broadly, so
-this is not necessarily a mechanical replacement of their input loops. Consumer
-comparison must qualify object-touching/coincident cases and configure seam groups
-for intended joins. Any changed behavior must be identified rather than described
-as automatically equivalent to the old generator.
+Material, part and style boundaries remain attributable even when they do not
+create a geometric feature edge. Explicit seam groups supply the consumer's
+additional join intent. They do not automatically reproduce every effect of
+Suite's hatch-driven cut-boundary removal. Ambiguous winding/nonmanifold behavior
+must be diagnosed and qualified for the selected profile, not described as an
+automatic repair of defective meshes.
 
 `F32` directly fits Suite and OCS. `F64` allows adapters to retain higher precision
 geometry. Proposed calculation precision is `f64` after reading a vertex and
@@ -517,9 +516,22 @@ paths must be qualified when those paths are extracted.
 
 The buffers can remain borrowed even when metadata ranges must be prepared.
 Neither consumer must replace its runtime model with this API's storage model.
+Suite also permits triangles outside all element ranges and entire layers with
+no element records. Adapters must include those ranges, for example through
+explicitly SnapshotLocal layer-scoped objects in the permissive identity mode;
+they must not drop geometry to satisfy a durable-ID requirement. The strict mode
+rejects participating identity-limited objects rather than disguising them.
+Suite's `part_at` returns a material-table index, not a durable part identity.
+Map it to material attribution; `part` remains absent/local unless a genuine
+subpart identity is available. Likewise qualify the identity meaning of IFCX
+`Path` properties rather than declaring every display-tree path persistent.
 Suite's multiple original source origins require reconciliation with its common
 display frame; they must not be treated as independent offsets on already
 combined layer coordinates.
+If the current combined display scene does not share one true geographic frame,
+name a project/display coordinate system instead of falsely labeling its single
+origin as every source's original georeference. Geographic reconciliation remains
+the caller's responsibility.
 
 Not every Suite drawing feature belongs to the first shared slice. Keep existing
 section/ceiling/structural paths in place until their behavior is qualified.
@@ -545,6 +557,11 @@ The following are design recommendations, not previously approved user choices:
    supplied by the consumer.
 6. A general orthographic frame, with downward floor plans qualified first.
 
+For compatibility, start edge extraction from the inspected scene-level behavior.
+Per-object adjacency and revised coincident-face handling are separate potential
+improvements. See the [consumer audit](2026-12-01-projection-consumer-compatibility.md)
+for why they cannot be treated as routine data-adapter work.
+
 Implementation details left to the builder after design approval include derives,
 validated constructors, internal indexing/caches, static-dispatch convenience,
 allocation strategies and adapter table construction. No external math/UUID
@@ -553,8 +570,11 @@ dependency or minimum Rust version is selected by this proposal.
 ## Next design step
 
 The companion [ProjectedView proposal](2026-12-01-projected-view-design.md) defines
-owned results and the diagnostic/report boundary. Its additional request-context
-wrapper carries result/view/recipe identities without changing `ProjectionScene`.
+owned results and the diagnostic/report boundary. Its request wrapper carries
+result/view/recipe identities and an explicit evidence-retention choice without
+changing `ProjectionScene`. Direct source attribution is always retained;
+pre-visibility supports and interval links are optional and need not be supported
+in the initial implementation. No concrete analytic-curve API is added now.
 The [manual continuity examples](2026-12-01-projected-view-continuity-examples.md)
 inspect whether enough attribution survives to support correspondence, including
 the limits of absent durable internal feature identities. Do not freeze or

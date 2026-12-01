@@ -170,6 +170,19 @@ Initial cooperation and migration are discussed in:
 - [Open BIM Suite #329 - visible silhouettes and occlusion](https://github.com/OpenAEC-Foundation/open-bim-suite/issues/329).
 - [IFCCAD #13 - associative updates and stable generated-geometry identity](https://github.com/OpenAEC-Foundation/ifccad/issues/13).
 
+## Design proposals
+
+The current input/output proposals are documented separately from implementation:
+
+- [Projection input interface and Rust types](docs/superpowers/specs/2026-12-01-projection-input-design.md).
+- [ProjectedView output and optional derivation evidence](docs/superpowers/specs/2026-12-01-projected-view-design.md).
+- [Manual continuity examples and information limits](docs/superpowers/specs/2026-12-01-projected-view-continuity-examples.md).
+- [Compatibility with existing Suite and OCS implementations](docs/superpowers/specs/2026-12-01-projection-consumer-compatibility.md).
+
+The concrete first output uses straight segments with source attribution.
+Retained derivations are optional; analytic curves and correspondence algorithms
+remain future work. These documents are proposals, not claims of implemented support.
+
 ## License and contributions
 
 The project intends to be openly developed and jointly reviewed. Before

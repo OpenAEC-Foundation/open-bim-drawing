@@ -5,6 +5,11 @@ Status: design proposal for review, 1 December 2026. This complements the
 requested an output design and worked continuity examples, not implementation
 of the generator, matching algorithms or automated continuity tests.
 
+Revision after review: visible segments with source attribution are the default
+output. Retaining pre-visibility derivations is optional and is not required of
+the first implementation. Straight segments remain the concrete geometry type;
+analytic curves are a future extension, not a new curve API in this revision.
+
 ## Purpose and boundary
 
 `ProjectedView` is an owned result of one orthographic projection. It retains
@@ -13,16 +18,18 @@ released. It can supply a preview or a CAD adapter. It contains no CAD entity
 handles, edit history, dimensions, automatic edit transfer or persistent generated
 entity identities.
 
-The initial geometry is straight line segments. Cut regions, analytic curves,
+The concrete geometry is straight line segments. Cut regions, analytic curves,
 hidden-line drawing modes and hatch generation are separate increments. Retaining
 an occluded derivation does not enable a dashed hidden-line display mode.
 
-The result distinguishes three levels:
+The design distinguishes three levels, of which the first two are the default:
 
 1. Source identities: the source objects/materials used in this input snapshot.
-2. Derivations: attributed line supports after cutting/feature extraction,
-   depth clipping and seam suppression, but before crop and visibility removal.
-3. Drawing segments: visible, cropped 2D strokes with links to their derivations.
+2. Drawing segments: visible, cropped 2D strokes with direct attribution to those
+   sources, including derivation kind, optional part/material and presentation.
+3. Optional derivation evidence: line supports after cutting/feature extraction,
+   depth clipping and seam suppression, before crop and visibility removal,
+   plus parameter links from drawing segments to those supports.
 
 There is deliberately no old/new correspondence field. A later comparer can
 inspect two results, and the consuming application owns CAD identity and edits.
@@ -30,16 +37,16 @@ inspect two results, and the consuming application owns CAD identity and edits.
 ## Approaches and recommendation
 
 The agreed direction is neutral, source-aware output suitable for later stable
-drawings. Within that direction, this proposal recommends the second alternative:
+drawings. The user accepted default visible output with optional derivation data:
 
 | Representation | Benefit | Limitation |
 | --- | --- | --- |
-| Visible segments plus source sets | Smallest result | Cannot distinguish a hidden/cropped feature from a missing derivation. |
-| Attributed derivations plus linked drawing segments | Retains evidence of geometry and visibility separately | More result data and normalization work. Recommended. |
+| Visible segments with direct, structured source attribution | Default; useful for drawing, selection and inspection without a retained candidate archive | Cannot reliably distinguish hidden/cropped supports from missing derivations. |
+| Optional attributed derivations and parameter links | Retains geometry/visibility evidence when explicitly requested and supported | More result data, normalization work and reduced crop-based culling. |
 | Persistent generated IDs plus an old/new update graph | Would directly support editing workflows | Requires correspondence rules and prior-state reconciliation that are outside this task. |
 
-This recommendation and the detailed types below are design calls for review,
-not a claim that the user has approved every field or extraction policy.
+The optional-retention boundary is agreed. Detailed fields and extraction
+policies below remain design calls for review.
 
 ## Proposed Rust declarations
 
@@ -82,12 +89,19 @@ pub struct ProjectionContextRef<'a> {
 pub struct ProjectionRequest<'a> {
     pub input: ProjectionInput<'a>,
     pub context: ProjectionContextRef<'a>,
+    pub evidence: EvidenceMode,
+}
+
+pub enum EvidenceMode {
+    None,
+    Derivations,
 }
 
 // Every index below is local to one ProjectedView, not stable across results.
 pub struct SourceIndex(pub usize);
 pub struct ObjectIndex(pub usize);
 pub struct MaterialIndex(pub usize);
+pub struct AttributionIndex(pub usize);
 pub struct DerivationIndex(pub usize);
 pub struct SegmentIndex(pub usize);
 
@@ -127,6 +141,7 @@ pub struct GenerationContext {
     pub view: OrthographicView,
     pub options: ProjectionOptions,
     pub generator: GeneratorStamp,
+    pub evidence: EvidenceMode,
 }
 
 pub struct ViewPoint {
@@ -160,6 +175,12 @@ pub struct Presentation {
     pub style: Option<String>,
 }
 
+pub struct Attribution {
+    pub kind: DerivationKind,
+    pub origin: Origin,
+    pub presentation: Presentation,
+}
+
 pub enum SupportBoundary {
     Geometry,
     DepthLimit,
@@ -167,10 +188,8 @@ pub enum SupportBoundary {
 }
 
 pub struct Derivation {
-    pub kind: DerivationKind,
+    pub attribution: AttributionIndex,
     pub support: ViewSegment,
-    pub origin: Origin,
-    pub presentation: Presentation,
     pub ends: [Vec<SupportBoundary>; 2],
 }
 
@@ -181,8 +200,11 @@ pub enum FragmentBoundary {
     ContributorBoundary,
 }
 
-pub struct Contribution {
+pub struct DerivationLink {
+    pub segment: SegmentIndex,
+    pub contributor: AttributionIndex,
     pub derivation: DerivationIndex,
+    pub segment_parameters: [f64; 2],
     pub parameters: [f64; 2],
     pub ends: [Vec<FragmentBoundary>; 2],
 }
@@ -190,7 +212,12 @@ pub struct Contribution {
 pub struct DrawingSegment {
     pub ends_metres: [[f64; 2]; 2],
     pub role: ProjectionRole,
-    pub contributors: Vec<Contribution>,
+    pub contributors: Vec<AttributionIndex>,
+}
+
+pub struct DerivationEvidence {
+    pub derivations: Vec<Derivation>,
+    pub links: Vec<DerivationLink>,
 }
 
 pub struct Bounds2 {
@@ -235,8 +262,9 @@ pub struct ProjectedView {
     pub sources: Vec<SourceSnapshot>,
     pub objects: Vec<SourceObject>,
     pub materials: Vec<SourceMaterial>,
-    pub derivations: Vec<Derivation>,
+    pub attributions: Vec<Attribution>,
     pub segments: Vec<DrawingSegment>,
+    pub derivations: Option<DerivationEvidence>,
     pub bounds: Option<Bounds2>,
     pub coverage: Vec<ObjectCoverage>,
     pub completion: Completion,
@@ -292,8 +320,8 @@ pub type ProjectionResult = Result<ProjectionReport, ProjectionFailure>;
 ```
 
 The future entry point takes `ProjectionRequest` and returns `ProjectionResult`.
-The wrapper adds caller-owned context without changing `ProjectionScene` or
-putting a persistent view object in the geometric core. No `project` function
+The wrapper adds caller-owned context and output-retention choice without changing
+`ProjectionScene` or putting a persistent view object in the geometric core. No `project` function
 body, correspondence function or serialization format is introduced here.
 
 ## Generation context and identity
@@ -338,23 +366,60 @@ identity. `SnapshotLocal` remains explicitly scoped to this result; equality of
 its string in two results is not durable matching evidence. Persistent part
 identity is scoped to its object, and material identity to its source.
 
-## Derivations and drawing segments
+## Default drawing output and direct attribution
 
-Every derivation has one origin and homogeneous kind/presentation. Several
-derivations can have the same support but different origins. One derivation may
-contribute to several drawing segments or to none. Preserve a completely hidden
-or cropped-out derivation; it is not an output stroke.
+With `EvidenceMode::None`, `ProjectedView.derivations` is `None`. Drawing segments
+are independently useful: each nonempty contributor list refers directly to
+`attributions`, without a mandatory derivation lookup. An attribution groups
+kind, source object, optional part/material and presentation. Several visible
+segments can reuse one attribution record; equal attribution is not a claim
+that they are the same geometric feature.
+The default needs attribution records for visible contributions only; optional
+evidence can additionally reference attributions whose supports are fully hidden.
+Do not populate an unused candidate-attribution archive in the default mode.
 
-Supports cover the depth-limited geometric feature before cropping and visibility
+Keep distinct attributions when source, part, material, kind or presentation
+differs. Deduplicate identical records. A contributor covers the entire drawing
+segment; split partially overlapping strokes at changes in their contributor set.
+Source attribution is never made optional with the derivation archive.
+
+The default does not retain pre-crop supports, per-fragment parameter links,
+support endpoint reasons or depth solely for later correspondence. It need not
+perform maximal normalization of invisible supports or allocate evidence tables.
+Transient edges/depth data required by the existing visibility algorithm are
+still normal computation, not a retained archive.
+
+Cropping and broad-phase culling may skip work only when they preserve the
+declared result. In particular, faces can cover the crop even when all of their
+vertices lie outside it; and changing the depth-raster extent can change pixels,
+bias and visible endpoints. An optimization must preserve the selected numerical
+profile or be identified and qualified as an explicit profile change.
+
+## Optional derivation evidence
+
+With `EvidenceMode::Derivations`, a supporting implementation returns
+`Some(DerivationEvidence)`, even when both tables are empty. It is an opt-in
+extension; the first implementation may support only `None`. Requesting an
+unsupported evidence mode is an explicit failure, never a successful silent
+downgrade. The recorded generation mode must agree with the presence of evidence.
+If evidence is requested but cannot be produced reliably, return a failure rather
+than a success whose links look complete. Incomplete geometry can still be
+reported as Partial; evidence then covers only the produced subset under that
+explicit completeness limitation.
+
+Every derivation has one attribution and homogeneous kind/presentation through
+that record. Several derivations can have the same support with different
+attributions. One derivation may contribute to several drawing segments or none.
+In this mode, preserve completely hidden and cropped-out derivations; they are
+evidence, not visible or dashed strokes.
+
+Supports cover the depth-limited geometric feature before cropping/visibility
 removal. All eligible supports in the view slab are retained, including ones
-outside the display crop. This deliberately costs additional memory. It does not
-copy the BIM mesh; it retains derived line geometry. Resource exhaustion fails
-explicitly rather than silently discarding evidence. A smaller preview-only
-format could be added separately, but must not be presented as this full contract.
-To retain this evidence, adapters must expose the requested geometry before crop
-or visibility removal. A caller exposing only a crop-specific source subset has
-changed its prepared input scope; the core cannot reconstruct omitted supports
-or infer that their absence was caused only by a crop change.
+outside the display crop. This limits crop-based work avoidance and costs extra
+result memory. It does not copy the BIM mesh. Resource exhaustion fails rather
+than silently dropping supports. To retain this evidence, adapters expose the
+requested geometry before crop/visibility removal. A crop-specific source subset
+is a changed prepared scope; the core cannot reconstruct omitted supports.
 
 Normalize artificial triangle subdivisions into maximal collinear runs in
 three-dimensional `(u, v, depth)` space, not merely in 2D, only when
@@ -368,8 +433,8 @@ Exact duplicate normalized supports with the same kind/origin/presentation are
 one derivation, combining their endpoint-cause sets. Different origins remain
 separate derivations even when their full support geometry coincides.
 
-`CutIntersection` implies role `Cut` and depth zero. `BoundaryEdge`/`CreaseEdge`
-imply `Projected`; their supports retain endpoint depths within the view slab.
+`CutIntersection` implies role `Cut` and, for retained supports, depth zero.
+`BoundaryEdge`/`CreaseEdge` imply `Projected`; retained supports keep endpoint depths.
 ViewPoint uses the input convention, so its external 3D point is:
 
 ```text
@@ -377,16 +442,28 @@ scene_frame.origin_metres + view.frame.origin_metres
     + u * view.frame.right + v * view.frame.up + d * view.frame.forward
 ```
 
-Depth prevents edges at different physical levels from becoming indistinguishable
+In evidence mode, depth prevents edges at different physical levels from becoming indistinguishable
 merely because their 2D projections coincide. No frontmost depth is invented for
-a consolidated drawing segment: recover each contributor's support/depth.
+a consolidated drawing segment: recover each contributor's support/depth through
+its evidence links. The default 2D output deliberately does not provide this fact.
 
-For `support(t) = (1-t)*support.ends[0] + t*support.ends[1]`, a contribution's
-`parameters[0]` maps to the first drawing endpoint, and `parameters[1]` to the
-second. Values are finite, in `[0,1]`, and unequal; descending order is allowed.
-The projected endpoints must agree with the drawing endpoints within documented
-numeric tolerance. This oriented pair avoids losing direction when endpoints
-are reordered for storage.
+For `support(t) = (1-t)*support.ends[0] + t*support.ends[1]`, a link's
+`parameters` identify the support endpoints of that linked span. Its
+`segment_parameters = [s0,s1]` identify the corresponding subspan of the visible
+segment, evaluated linearly between its 2D endpoints; `0 <= s0 < s1 <= 1`.
+Support parameters are finite, in `[0,1]`, unequal and may descend. The projection
+of support(parameters[0]) agrees with segment(s0), and similarly at the other
+end, within documented tolerance. This retains orientation and lets one visible
+contribution link to several shorter supports without repartitioning the drawing.
+
+A link names a drawing segment, one of that segment's attribution indices and
+a derivation with that same attribution. For each visible contribution, the union
+of its link segment-parameter intervals covers `[0,1]` without unexplained gaps.
+Several coincident supports can supply overlapping links. Do not retain duplicate
+identical links. Optional evidence must not alter drawing geometry, segmentation,
+role or attribution solely to make its own links easier to represent.
+
+## Drawing semantics common to both modes
 
 A drawing segment has a nonempty contributor set. Every contributor covers its
 entire span. Split a stroke wherever the visible contributor set changes; never
@@ -400,13 +477,15 @@ added as the hidden edge's contributor. The depth raster does not currently
 identify occluder objects; `VisibilityBoundary` describes an algorithmic boundary,
 not a claim about which BIM object caused it.
 
-Keep all contributors' material/style/tone attribution. If styles disagree on a
+Keep all contributors' material/style/tone attribution through the shared
+attribution table. If styles disagree on a
 coincident stroke, emit `presentation.conflict`; no first/last-in-table winner is
 selected by this contract. The CAD/preview consumer applies an explicit resolution
 policy or exposes the conflict. Equal keys from different catalog revisions do
 not assert equal appearance. A default style and an explicit style are likewise
 not assumed equivalent just because a current renderer draws them alike.
 
+Only the optional evidence contains endpoint-cause records.
 `SupportBoundary` records whether a support ends geometrically, at the depth slab,
 or at a change in attribution. `FragmentBoundary` records support endpoints, crop,
 visibility changes and contributor-set splitting. Several causes can coincide;
@@ -421,7 +500,7 @@ Each role is `NotRequested` if no participating input batch asks for that work;
 `Complete` means every requested batch of that object was processed under the
 declared algorithm profile; `Incomplete` means requested work was omitted.
 In particular, an occluder-only object is present in tables/coverage even though
-it has no derivation or drawing segment.
+it has no drawing segment and no retained derivation when evidence is enabled.
 
 `Complete` is relative to the supplied scene, view and generator profile. It is
 not certification of the original IFC/IFCX model, its loader or omitted objects.
@@ -430,7 +509,7 @@ on these results alone. A full-source membership manifest is outside this API.
 
 A complete empty result is a valid result, including when all geometry is outside
 the crop or nothing intersects the cut/depth. Do not turn "no drawing lines" into
-a generic projection failure. The coverage and retained supports explain the
+a generic projection failure. Coverage and any requested supports explain the
 available distinctions; the application still owns any removal of its old
 generated drawing content and preservation of handwork.
 
@@ -451,7 +530,7 @@ valid line.
 
 A failed result uses only diagnostic targets that can be resolved without an
 output view: global, source, owned object key or input batch. A successful report
-may additionally reference derivation/segment indices. Input batch targets are
+may additionally reference segments, and derivations only when evidence is present. Input batch targets are
 ephemeral debug locations for this request, not saved source identities.
 
 Diagnostic codes are stable, namespaced machine-readable strings; messages are
@@ -476,21 +555,26 @@ support/visibility cases do not require allocating a dummy raster.
 
 - Every index is in range; every persistent identity retains the input namespace
   and scope; local identity is never represented as persistent.
-- All coordinates/parameters are finite; supports and strokes have nonzero 2D
-  extent under the declared threshold policy. Crop does not generate border
-  strokes. Endpoint cause lists are nonempty and contain no repeated causes.
-- Retained supports have depth in the view slab; cut supports have depth zero.
+- All coordinates and optional link parameters are finite; strokes and retained
+  supports have nonzero 2D extent under the declared threshold policy. Crop does
+  not generate border strokes. Evidence endpoint lists are nonempty and unique.
+- Optional supports have depth in the view slab; cut supports have depth zero.
   Every drawing segment lies inside the requested crop, when present.
-- Each contribution's role agrees with its referenced derivation kind, and its
-  parameter mapping covers the full drawing segment. Contributor lists contain
-  no duplicate `(derivation, parameters)` entries.
+- Each segment's role agrees with all of its attributions' derivation kinds.
+  Contributor lists contain valid, unique attribution indices and are nonempty.
+- With evidence, each link references a valid segment, one of its contributors
+  and a derivation of the same attribution. Its oriented mapping covers its stated
+  segment subspan, and the links collectively cover each full visible contribution.
+  Identical links are unique.
+- Requested/recorded mode None means absent evidence; Derivations means present
+  evidence, including for an empty result. Missing requested evidence is failure.
 - `bounds` encloses drawing segments only and is `None` iff there are no segments.
   Bounds may have zero width or height for a single straight line; input `Rect2`
   crop validation is therefore not reused for output bounds.
 - `VisibilityEvaluation::NotNeeded` is used when no projected support needs
   occlusion classification. Otherwise record the actual depth raster; an empty
   visible result is not grounds to omit that record.
-- Covered/outside-crop supports survive even when `segments` is empty. Segments,
+- In evidence mode, covered/outside-crop supports survive when `segments` is empty. Segments,
   support tables and coverage records are not a persistent inverse membership
   list of CAD entities owned by a view.
 
@@ -498,13 +582,49 @@ Result-table ordering may be deterministic for an identical normalized input,
 but its ordinals are never correspondence keys. Altering normalization thresholds,
 source selection or algorithm profiles requires explicit compatibility review.
 
+## Costs and future extension boundary
+
+Baseline storage includes visible coordinates, contributor-index lists and
+shared attribution/source tables. It does not depend on retaining every hidden
+or outside-crop edge. Evidence adds support geometry, endpoint causes and links;
+maximal support normalization and link tracking also add computation.
+
+For straight supports, coordinate payload alone is 48 bytes per derivation
+(two three-component f64 points). A link has a 24-byte payload for derivation
+index and parameters on a 64-bit target, plus segment/contributor indices,
+segment-parameter intervals,
+endpoint vectors, alignment and allocation overhead. Thus the earlier illustrative
+72 MB for a million supports and links was only a lower bound for selected fields,
+not an estimate of actual retained-memory size. Two simultaneous old/new results
+add both footprints. No sizeof experiment, memory benchmark or time measurement
+has been performed for these proposal types.
+
+Before enabling evidence by default anywhere, measure None versus Derivations
+on the same frozen inputs/profile. Report peak memory, retained bytes, run time,
+support/visible-segment/link counts and numerical output differences. A supported
+implementation must preserve the semantic visible output and attribution between
+the two modes under the same numerical profile, including its segment partition,
+although table ordinals can differ.
+Optional evidence is independent of whether a future matcher is implemented.
+
+Straight `ViewSegment`/`DrawingSegment` remain the concrete Rust types. Later
+analytic curves require source-supported geometry, a defined evaluation and
+parameter domain, clipping/visibility and CAD mapping; two endpoints with linear
+depth interpolation would no longer suffice. This is a future contract revision,
+not a placeholder curve enum or an automatic arc reconstruction from triangles.
+Public-API extensibility/versioning and an eventual curve-family representation
+must be settled before publishing a stable API; this design is not that release.
+Shared source attribution, roles and optional parameter-linked evidence remain
+useful concepts for that extension without requiring curve work now.
+
 ## What the continuity examples establish
 
 The [worked examples](2026-12-01-projected-view-continuity-examples.md) inspect
 the proposed information manually. They are hypothetical old/new result records,
 not generator output and not executed matching tests.
 
-They show why source attribution alone is insufficient, and why depth, untrimmed
+They explicitly distinguish default output from optional evidence. They show
+why source attribution alone is insufficient for some continuity questions, and why depth, untrimmed
 supports, clipping causes, complete context and coverage are useful. They support
 geometric candidate correspondence in several bounded cases. They do not prove
 stable semantic identity of every face/edge inside one source object.
@@ -517,19 +637,22 @@ No input feature channel is added merely to make the examples appear conclusive.
 
 ## Proposed decisions and subsequent work
 
-New recommendations for review are: owned source tables; pre-crop/pre-visibility
-derivations; oriented contribution intervals; depth retention; role-separated
-consolidation; explicit presentation conflicts; generation stamps and coverage.
-The extra request-context wrapper is the only new input-side envelope. Existing
-mesh access, placement and participation types remain as proposed.
+The agreed revision makes direct attribution unconditional and derivation retention
+optional. Detailed proposals include shared attribution tables, role-separated
+consolidation, explicit presentation conflicts, generation stamps and coverage;
+support depth and parameter links exist only in the optional evidence.
+The request wrapper adds context and evidence choice; existing mesh access,
+placement and participation types remain as proposed.
 
 After joint input/output review, implementation planning must qualify the
 normalization and visibility boundaries against both consumers. In particular,
-OCS currently preserves source sets but not these supports/interval links; Suite
+OCS currently preserves source sets but not optional supports/interval links; Suite
 has broader drawing features but mostly coordinate-only line lists. Producing
 this result is additional attribution/normalization work, not a trivial adapter.
 Keep existing consumer paths until their behavior is compared. This design makes
-no measured performance claim and imports no third-party implementation.
+no measured performance claim and imports no third-party implementation. The
+[consumer compatibility audit](2026-12-01-projection-consumer-compatibility.md)
+identifies adapter work, actual gaps and the gates before adoption.
 
 CAD correspondence, split/merge edit policy, feature anchors, tombstones and
 automatic update logic remain unimplemented and outside this proposal.
