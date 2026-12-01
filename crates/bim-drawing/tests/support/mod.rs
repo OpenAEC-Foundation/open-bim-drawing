@@ -28,6 +28,20 @@ pub fn placement() -> Placement {
     }
 }
 impl FixtureScene {
+    pub fn quad() -> Self {
+        let mut s = Self::empty();
+        s.add(
+            vec![0., 0., -1., 1., 0., -1., 1., 1., -1., 0., 1., -1.],
+            vec![0, 1, 2, 0, 2, 3],
+            0,
+        );
+        s.batches[0].flags = Participation {
+            cut: false,
+            project: true,
+            occlude: false,
+        };
+        s
+    }
     pub fn cube() -> Self {
         let mut s = Self::empty();
         s.add(

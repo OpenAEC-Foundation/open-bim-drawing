@@ -1,4 +1,5 @@
 mod cut;
+mod edges;
 pub(crate) mod source;
 pub(crate) struct RawSegment {
     pub ends: [[f64; 3]; 2],
@@ -16,7 +17,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     let s = r.input.scene;
     if (0..s.batch_count()).any(|i| {
         let b = s.batch(BatchHandle(i)).unwrap();
-        !b.triangles.is_empty() && (b.participation.project || b.participation.occlude)
+        !b.triangles.is_empty() && b.participation.occlude
     }) {
         return Err(failure(
             r,
@@ -27,12 +28,21 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     let mut t = source::build_tables(s);
     let stage = cut::cut(r, &mut t)?;
     let mut diagnostics = stage.diagnostics;
+    let projected = edges::feature_edges(r, &mut t)?;
+    diagnostics.extend(projected.diagnostics);
     let segments: Vec<_> = stage
         .segments
         .into_iter()
-        .map(|s| DrawingSegment {
+        .map(|s| (s, ProjectionRole::Cut))
+        .chain(
+            projected
+                .segments
+                .into_iter()
+                .map(|s| (s, ProjectionRole::Projected)),
+        )
+        .map(|(s, role)| DrawingSegment {
             ends_metres: s.ends.map(|p| [p[0], p[1]]),
-            role: ProjectionRole::Cut,
+            role,
             contributors: s.contributors,
         })
         .collect();

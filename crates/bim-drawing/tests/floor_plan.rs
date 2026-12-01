@@ -2,6 +2,76 @@ mod support;
 use bim_drawing::{input::*, output::*, project};
 use support::*;
 #[test]
+fn flat_quad_has_no_triangulation_diagonal() {
+    let s = FixtureScene::quad();
+    let v = project(s.request("quad")).unwrap().view;
+    assert_eq!(v.segments.len(), 4);
+    assert_eq!(sources_at(&v, [0.5, 0.5]), Vec::<String>::new());
+    assert_eq!(sources_at(&v, [0.5, 0.]), ["S:A"]);
+}
+#[test]
+fn creased_faces_keep_the_crease() {
+    let mut s = FixtureScene::empty();
+    s.add(
+        vec![0., 0., -0.5, 1., 0., -0.5, 0., 1., -0.5, 0., 0., -1.5],
+        vec![0, 1, 2, 1, 0, 3],
+        0,
+    );
+    s.batches[0].flags = Participation {
+        cut: false,
+        project: true,
+        occlude: false,
+    };
+    let v = project(s.request("crease")).unwrap().view;
+    assert!(v
+        .attributions
+        .iter()
+        .any(|a| a.kind == DerivationKind::CreaseEdge));
+    assert_eq!(sources_at(&v, [0.5, 0.]), ["S:A"]);
+}
+#[test]
+fn batch_partition_does_not_change_edges() {
+    let mut s = FixtureScene::quad();
+    let a = project(s.request("whole")).unwrap().view;
+    s.batches[0].range = 0..1;
+    s.batches.push(Batch {
+        mesh: 0,
+        range: 1..2,
+        object: 0,
+        material: None,
+        placement: placement(),
+        flags: s.batches[0].flags.clone(),
+        style: None,
+        seam: None,
+    });
+    let b = project(s.request("partition")).unwrap().view;
+    assert_eq!(a.segments.len(), b.segments.len());
+    assert!(sources_at(&b, [0.5, 0.5]).is_empty());
+}
+#[test]
+fn shared_mesh_preserves_distinct_occurrences() {
+    let mut s = FixtureScene::quad();
+    s.ids.push("B".into());
+    for (object, dx) in [(0, 0.), (1, 2.)] {
+        let mut p = placement();
+        p.translation_metres[0] = dx;
+        s.batches.push(Batch {
+            mesh: 0,
+            range: 0..2,
+            object,
+            material: None,
+            placement: p,
+            flags: s.batches[0].flags.clone(),
+            style: None,
+            seam: None,
+        });
+    }
+    let v = project(s.request("occurrences")).unwrap().view;
+    assert_eq!(v.segments.len(), 8);
+    assert_eq!(sources_at(&v, [0.5, 0.]), ["S:A"]);
+    assert_eq!(sources_at(&v, [2.5, 0.]), ["S:B"]);
+}
+#[test]
 fn box_cut_is_sourced() {
     let s = FixtureScene::cube();
     let v = project(s.request("cut")).unwrap().view;
