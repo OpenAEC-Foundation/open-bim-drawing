@@ -1,0 +1,19 @@
+param(
+    [Parameter(Mandatory=$true)][string]$OcsRoot,
+    [Parameter(Mandatory=$true)][string]$ToolRoot
+)
+$ErrorActionPreference = 'Stop'
+# Invoke this finite script THROUGH the shared build runner. No watcher/server.
+$trunk = Join-Path $ToolRoot 'trunk-v0.22.1/trunk.exe'
+$bindgen = Join-Path $ToolRoot 'wasm-bindgen-0.2.108-x86_64-pc-windows-msvc'
+if (!(Test-Path -LiteralPath $trunk) -or !(Test-Path -LiteralPath (Join-Path $bindgen 'wasm-bindgen.exe'))) {
+    throw 'Expected existing Trunk 0.22.1 / wasm-bindgen 0.2.108 tools'
+}
+$env:PATH = (Split-Path $trunk) + ';' + $bindgen + ';C:\Program Files\Git\usr\bin;' + $env:PATH
+Push-Location -LiteralPath $OcsRoot
+try {
+    & $trunk build --locked --features shared-projection
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} finally {
+    Pop-Location
+}
