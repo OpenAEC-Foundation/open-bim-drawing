@@ -95,6 +95,14 @@ fn invalid_step_is_error() {
     );
 }
 #[test]
+fn stray_data_records_and_duplicate_step_ids_are_errors() {
+    let text=String::from_utf8(WALLS.to_vec()).unwrap();let end=text.rfind("ENDSEC;").unwrap();
+    for junk in ["GARBAGE;", "#1=IFCCARTESIANPOINT((0.,0.,0.));"] {
+        let bad=format!("{}\n{junk}\n{}",&text[..end],&text[end..]);
+        assert_eq!(load_ifc(bad.as_bytes(),&options()).unwrap_err().code,"ifc.invalid_step");
+    }
+}
+#[test]
 fn header_only_and_truncated_data_are_errors() {
     for data in [b"ISO-10303-21;".as_slice(), &WALLS[..WALLS.len() / 2]] {
         assert_eq!(

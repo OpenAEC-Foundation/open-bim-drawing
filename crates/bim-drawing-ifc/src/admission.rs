@@ -102,12 +102,40 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
     }
     let mut scanner = ifc_lite_core::EntityScanner::new(content);
     let mut decoder = ifc_lite_core::EntityDecoder::new(content);
+    // The backend scanner deliberately skips unrecognized text. Reject unconsumed
+    // DATA statements here instead of accepting a partially read model.
+    let mut ids = std::collections::BTreeSet::new();
+    for statement in text[data..end].split(';') {
+        let statement = statement.trim();
+        if statement.is_empty() {
+            continue;
+        }
+        let (id, expression) = statement.split_once('=').ok_or_else(fail)?;
+        let id = id.trim().strip_prefix('#').ok_or_else(fail)?;
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(fail());
+        }
+        let id = id.parse::<u32>().map_err(|_| fail())?;
+        if id == 0 || !ids.insert(id) {
+            return Err(fail());
+        }
+        let expression = expression.trim();
+        let (kind, _) = expression.split_once('(').ok_or_else(fail)?;
+        if kind.trim().is_empty()
+            || !kind.trim().bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            || !expression.ends_with(')')
+        {
+            return Err(fail());
+        }
+    }
     let mut project = false;
+    let mut decoded = 0;
     while let Some((_, kind, start, end)) = scanner.next_entity() {
         decoder.decode_at(start, end).map_err(|_| fail())?;
+        decoded += 1;
         project |= kind.eq_ignore_ascii_case("IFCPROJECT");
     }
-    if !project {
+    if !project || decoded != ids.len() {
         return Err(fail());
     }
     Ok(content)
