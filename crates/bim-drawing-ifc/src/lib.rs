@@ -1,0 +1,91 @@
+//! Reusable IFC preparation, separate from the format-independent projection core.
+use bim_drawing::output::PersistentId;
+
+#[derive(Clone, Debug)]
+pub struct IfcSourceDescriptor {
+    pub identity: PersistentId,
+    pub coordinate_system: PersistentId,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum IfcPreparationProfile {
+    OcsCompatibleV1,
+}
+#[derive(Clone, Debug)]
+pub struct IfcLoadOptions {
+    pub source: IfcSourceDescriptor,
+    pub profile: IfcPreparationProfile,
+}
+#[derive(Debug)]
+pub struct IfcLoadError {
+    pub code: &'static str,
+    pub message: String,
+}
+#[derive(Debug)]
+pub struct IfcDiagnostic {
+    pub code: &'static str,
+    pub message: String,
+    pub object_step_id: Option<u32>,
+}
+#[derive(Clone, Debug)]
+pub struct IfcStorey {
+    pub step_id: u32,
+    pub global_id: Option<String>,
+    pub name: String,
+    pub elevation_metres: f64,
+}
+#[derive(Clone, Debug)]
+pub struct Bounds3 {
+    pub min_metres: [f64; 3],
+    pub max_metres: [f64; 3],
+}
+#[derive(Clone, Debug)]
+pub struct IfcObjectMetadata {
+    pub step_id: u32,
+    pub global_id: Option<String>,
+    pub ifc_type: String,
+    pub bounds_local_metres: Option<Bounds3>,
+}
+#[derive(Debug)]
+pub struct PreparedIfc {
+    pub(crate) meshes: Vec<IfcMesh>,
+    pub(crate) objects: Vec<IfcObjectMetadata>,
+    pub(crate) storeys: Vec<IfcStorey>,
+    pub(crate) anchor: [f64; 3],
+    pub(crate) revision: String,
+    pub(crate) project: Option<String>,
+    pub(crate) source: IfcSourceDescriptor,
+}
+#[derive(Debug)]
+pub(crate) struct IfcMesh {
+    pub object: usize,
+    pub positions: Vec<f32>,
+    pub indices: Vec<u32>,
+}
+impl PreparedIfc {
+    pub fn storeys(&self) -> &[IfcStorey] {
+        &self.storeys
+    }
+    pub fn objects(&self) -> &[IfcObjectMetadata] {
+        &self.objects
+    }
+    pub fn source_revision(&self) -> &str {
+        &self.revision
+    }
+    pub fn project_global_id(&self) -> Option<&str> {
+        self.project.as_deref()
+    }
+    pub fn frame_origin_metres(&self) -> [f64; 3] {
+        self.anchor
+    }
+}
+#[derive(Debug)]
+pub struct IfcLoadReport {
+    pub model: PreparedIfc,
+    pub diagnostics: Vec<IfcDiagnostic>,
+}
+mod admission;
+mod load;
+mod storeys;
+pub use load::load_ifc;
+#[cfg(test)]
+mod load_tests;

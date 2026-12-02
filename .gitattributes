@@ -5,3 +5,6 @@
 *.toml text eol=lf
 docs/verification/adapters/*-declaration.txt -text
 docs/provenance/sources/* -text
+
+# Frozen IFC bytes are source-revision evidence.
+*.ifc -text
