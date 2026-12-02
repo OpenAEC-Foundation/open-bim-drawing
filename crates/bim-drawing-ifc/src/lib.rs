@@ -84,8 +84,12 @@ pub struct IfcLoadReport {
     pub diagnostics: Vec<IfcDiagnostic>,
 }
 mod admission;
+mod plan;
+pub use plan::*;
 mod load;
 mod storeys;
 pub use load::load_ifc;
 #[cfg(test)]
 mod load_tests;
+#[cfg(test)]
+thread_local! { pub(crate) static BACKEND_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }

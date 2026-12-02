@@ -47,6 +47,8 @@ pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport,
     }
     let content = check_step_envelope(bytes)?;
     let request = ProcessingRequest::full_pass().instancing(false);
+    #[cfg(test)]
+    crate::BACKEND_PASSES.with(|n| n.set(n.get() + 1));
     #[cfg(not(target_arch = "wasm32"))]
     let result = ifc_lite_processing::run_on_geometry_pool(|| process(content, &request, &mut ()))
         .map_err(|e| error("ifc.geometry_failed", e.to_string()))?;
