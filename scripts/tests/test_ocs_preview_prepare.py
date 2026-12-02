@@ -34,11 +34,7 @@ class PreviewLockTests(unittest.TestCase):
         self.assertEqual(preview.reader_manifest(result,Path('C:/drawing')),result)
 
     def test_existing_reader_lock_graph_is_preserved(self):
-        existing=preview.preview_lockfile(PRISTINE)+'''\n[[package]]
-name = "bim-drawing-ifc"
-version = "0.1.0"
-dependencies = ["bim-drawing", "ifc-lite-core", "sha2 0.11.1"]
-'''
+        existing=preview.preview_lockfile(PRISTINE)
         self.assertEqual(preview.preview_lockfile(existing),existing)
 
     def test_changed_checkout_updates_both_paths(self):
@@ -52,14 +48,15 @@ dependencies = ["bim-drawing", "ifc-lite-core", "sha2 0.11.1"]
         for label in ['&path', '&path.to_string_lossy()']:
             original='ifc_plan::load_model(&bytes)'
             result=preview.source_load_site(original,label)
-            self.assertIn('load_model_for_source(&bytes, '+label+')',result)
+            self.assertIn('load_model_for_source(&bytes, ifc_plan::source_basename('+label+'))',result)
             self.assertEqual(preview.source_load_site(result,label),result)
 
     def test_pristine_lock_gets_package_and_dependency(self):
         value=tomllib.loads(preview.preview_lockfile(PRISTINE))
         packages={p["name"]:p for p in value["package"]}
         self.assertEqual(packages["bim-drawing"],{"name":"bim-drawing","version":"0.1.0"})
-        self.assertEqual(packages["ocs_io"]["dependencies"],["base64","bim-drawing","serde_json"])
+        self.assertEqual(packages["ocs_io"]["dependencies"],["base64","bim-drawing","bim-drawing-ifc","serde_json"])
+        self.assertEqual(packages['bim-drawing-ifc']['dependencies'],['bim-drawing','ifc-lite-core','ifc-lite-geometry','ifc-lite-processing','sha2 0.11.1'])
         self.assertEqual(packages["bit-set"]["version"],"0.8.0")
 
     def test_second_preparation_is_byte_identical(self):
@@ -70,11 +67,21 @@ dependencies = ["bim-drawing", "ifc-lite-core", "sha2 0.11.1"]
         original=PRISTINE.replace('"base64"','"base64 0.23.1"')
         updated=tomllib.loads(preview.preview_lockfile(original))
         package=next(p for p in updated['package'] if p['name']=='ocs_io')
-        self.assertEqual(package['dependencies'],['base64 0.23.1','bim-drawing','serde_json'])
+        self.assertEqual(package['dependencies'],['base64 0.23.1','bim-drawing','bim-drawing-ifc','serde_json'])
 
     def test_conflicting_package_is_rejected(self):
         conflicting=PRISTINE+'\n[[package]]\nname = "bim-drawing"\nversion = "9.0.0"\n'
         with self.assertRaises(ValueError):
             preview.preview_lockfile(conflicting)
+
+    def test_partial_reader_lock_graph_is_rejected(self):
+        complete=preview.preview_lockfile(PRISTINE)
+        invalid=complete.replace(' "bim-drawing-ifc",\n','')
+        with self.assertRaises(ValueError): preview.preview_lockfile(invalid)
+
+    def test_load_sites_preserve_old_basename_identity(self):
+        old='ifc_plan::load_model(&bytes)'
+        for label in ['&path','&path.to_string_lossy()']:
+            self.assertIn('source_basename(',preview.source_load_site(old,label))
 
 if __name__=="__main__":unittest.main()

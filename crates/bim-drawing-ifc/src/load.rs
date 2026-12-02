@@ -23,7 +23,10 @@ pub(crate) fn validate_backend(
     stats: &ifc_lite_processing::ProcessingStats,
 ) -> Result<(), IfcLoadError> {
     if unit_refusal.is_some() {
-        return Err(error("ifc.invalid_units", "Backend refused length units"));
+        return Err(error(
+            "ifc.invalid_units",
+            format!("Backend refused length unit {unit_refusal:?}; {stats:?}"),
+        ));
     }
     if stats.total_csg_failures > 0
         || stats.products_with_failures > 0
@@ -31,10 +34,38 @@ pub(crate) fn validate_backend(
     {
         return Err(error(
             "ifc.geometry_failed",
-            "Backend reported geometry failures",
+            format!("Backend reported geometry failures: {stats:?}"),
         ));
     }
     Ok(())
+}
+
+pub(crate) fn backend_diagnostics(
+    stats: &ifc_lite_processing::ProcessingStats,
+) -> Vec<IfcDiagnostic> {
+    let mut warnings = vec![];
+    if stats.refused_prepass_records > 0 {
+        warnings.push(IfcDiagnostic {
+            code: "ifc.prepass_refused",
+            message: format!(
+                "{} prepass records refused; {stats:?}",
+                stats.refused_prepass_records
+            ),
+            object_step_id: None,
+        });
+    }
+    if stats.degenerate_triangles_dropped > 0 || stats.geometry_diagnostics.is_some() {
+        warnings.push(IfcDiagnostic {
+            code: if stats.degenerate_triangles_dropped > 0 {
+                "ifc.geometry_loss"
+            } else {
+                "ifc.geometry_diagnostics"
+            },
+            message: format!("Geometry backend diagnostics: {stats:?}"),
+            object_step_id: None,
+        });
+    }
+    warnings
 }
 
 pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport, IfcLoadError> {
@@ -55,17 +86,7 @@ pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport,
     #[cfg(target_arch = "wasm32")]
     let result = process(content, &request, &mut ());
     validate_backend(result.metadata.length_unit_refused, &result.stats)?;
-    let mut diagnostics = vec![];
-    if result.stats.refused_prepass_records > 0 {
-        diagnostics.push(IfcDiagnostic {
-            code: "ifc.prepass_refused",
-            message: format!(
-                "{} prepass records refused",
-                result.stats.refused_prepass_records
-            ),
-            object_step_id: None,
-        });
-    }
+    let diagnostics = backend_diagnostics(&result.stats);
     let anchor = result.frame.to_world([0.; 3]);
     let world = result.frame.world_mapper();
     if anchor.iter().any(|p| !p.is_finite()) {

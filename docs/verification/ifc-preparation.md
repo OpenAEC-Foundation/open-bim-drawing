@@ -35,14 +35,15 @@ and STEP source sets, tolerance 0.1 mm. It also checks actual CAD XDATA, missing
 GlobalId fallback, reuse across changed settings and fresh result identifiers.
 The original seven-case OCS/Suite producer baselines remain unchanged.
 
-Reader: 33 passing tests (13 private invariants, 11 loading, five selection,
+Reader: 38 passing tests (17 private invariants, 12 loading, five selection,
 four parity). Parity covers nine original views plus nine unit/placement/crossing
 storey views. Real filtering removes triangles; empty selection is checked.
 Comparator fault injection rejects geometry/source/role changes. Actual borrowed
 buffer addresses and an instrumented backend-pass counter verify reuse.
 Core: 44 passing tests, including genuine consumer comparisons and request
-preflight regressions. OCS enabled IFC-plan group: five passed, one explicit
+preflight regressions. OCS enabled IFC-plan group: six passed, one explicit
 exporter ignored. Disabled legacy group: three passed, one exporter ignored.
+The existing registered IFC XREF reload/cache test also passes separately.
 These are focused groups, not full application CI.
 
 ## Deliberate admission changes
@@ -59,16 +60,19 @@ The reader accepts valid empty models; OCS retains its no-lines drawing error.
 ## Reproduction and remaining gates
 
 Use `scripts/prepare_ocs_projection_preview.py --ocs <own pinned checkout>`.
-It adds optional path dependencies/features. Cargo resolves the reader once;
-reviewed lock changes are two local package entries and two `ocs_io` dependency
-references, reusing existing IFClite/SHA versions. Subsequent checks use `--locked`.
+It adds optional path dependencies/features and the complete two-package lock
+delta originally produced by Cargo. Pristine-pin bootstrap reproduces that actual
+resolved lock byte-for-byte; the installer checks the original graph fingerprint,
+rejects conflicting/incomplete reader entries, and leaves repeat bytes/mtimes
+unchanged. Existing IFClite/SHA versions are reused. Checks use `--locked`.
 Default OCS retains its legacy path. Compile through the shared Windows runner.
 The example accepts filename, caller source key, absolute cut and depth and
 compares full and filtered output from one load. Web output stages to
 `dist-prepared/app`, preserving served `dist/app` until replacement is verified.
 
-Final review, updated web build and hidden browser startup verification remain
-OPEN at this checkpoint. Earlier broad OCS workspace and Suite release gates
+The single fresh review and its one fix pass are complete; see
+[review record](ifc-preparation/review.md). Updated web build and hidden browser
+startup verification remain OPEN at this checkpoint. Earlier broad OCS workspace and Suite release gates
 also remain OPEN; extraction does not turn interrupted checks into passes.
 Runtime needs only finished dist files. Compiler-cache/worktree retention will
 be recorded separately at delivery.

@@ -1,5 +1,34 @@
 use crate::*;
 #[test]
+fn failure_details_and_nonfatal_geometry_loss_survive() {
+    let stats = ifc_lite_processing::ProcessingStats {
+        total_csg_failures: 2,
+        products_with_failures: 3,
+        refused_input_elements: 4,
+        refused_prepass_records: 5,
+        degenerate_triangles_dropped: 6,
+        ..Default::default()
+    };
+    let e = load::validate_backend(Some(8), &stats).unwrap_err();
+    assert!(
+        e.message.contains("8")
+            && e.message.contains("total_csg_failures: 2")
+            && e.message.contains("degenerate_triangles_dropped: 6")
+    );
+    let e = load::validate_backend(None, &stats).unwrap_err();
+    assert!(
+        e.message.contains("products_with_failures: 3")
+            && e.message.contains("refused_input_elements: 4")
+    );
+    let warnings = load::backend_diagnostics(&ifc_lite_processing::ProcessingStats {
+        degenerate_triangles_dropped: 6,
+        ..Default::default()
+    });
+    assert!(warnings
+        .iter()
+        .any(|d| d.code == "ifc.geometry_loss" && d.message.contains("6")));
+}
+#[test]
 fn invalid_index_is_rejected_before_selection() {
     assert_eq!(
         load::validate_buffers(&[0., 0., 0.], &[0, 1, 0])

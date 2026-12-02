@@ -34,9 +34,6 @@ pub struct PreparedPlan<'a> {
     revision: String,
     report: SelectionReport,
 }
-pub(crate) fn intersects(bounds: Option<&Bounds3>, low: f64, high: f64) -> bool {
-    bounds.is_none_or(|b| b.max_metres[2] >= low && b.min_metres[2] <= high)
-}
 impl PreparedIfc {
     pub fn prepare_plan(
         &self,
@@ -68,7 +65,14 @@ impl PreparedIfc {
         let mut unknown = vec![];
         for (i, o) in self.objects.iter().enumerate() {
             let keep = r.selection == GeometrySelection::All
-                || intersects(o.bounds_local_metres.as_ref(), low, high);
+                || o.bounds_local_metres.as_ref().is_none_or(|b| {
+                    // Match the kernel's (position - view_origin) * -1
+                    // before comparing depths; cut-depth can round differently.
+                    let near = -(b.max_metres[2] - cut);
+                    let far = -(b.min_metres[2] - cut);
+                    far >= -r.boundary_margin_metres
+                        && near <= r.depth_metres + r.boundary_margin_metres
+                });
             selected.push(keep);
             if !keep {
                 excluded.push(ObjectHandle(i));
@@ -286,6 +290,91 @@ impl ProjectionScene for Scene<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn filtering_preserves_an_occluders_actual_effect() {
+        let mut m = model();
+        let mut third = m.objects[0].clone();
+        third.step_id = 99;
+        third.global_id = Some("0000000000000000000099".into());
+        m.objects.push(third);
+        let quad = |object, z: f32, lo: f32, hi: f32| IfcMesh {
+            object,
+            positions: vec![lo, lo, z, hi, lo, z, hi, hi, z, lo, hi, z],
+            indices: vec![0, 1, 2, 0, 2, 3],
+        };
+        m.meshes = vec![
+            quad(0, 0., 0., 4.),
+            quad(1, 1., -1., 5.),
+            quad(2, -10., 0., 4.),
+        ];
+        for mesh in &m.meshes {
+            let points = mesh.positions.as_chunks::<3>().0;
+            m.objects[mesh.object].bounds_local_metres = Some(Bounds3 {
+                min_metres: std::array::from_fn(|k| {
+                    points
+                        .iter()
+                        .map(|p| p[k] as f64)
+                        .fold(f64::INFINITY, f64::min)
+                }),
+                max_metres: std::array::from_fn(|k| {
+                    points
+                        .iter()
+                        .map(|p| p[k] as f64)
+                        .fold(f64::NEG_INFINITY, f64::max)
+                }),
+            });
+        }
+        let mut r = prep(GeometrySelection::All);
+        r.cut_elevation_metres = m.anchor[2] + 2.;
+        r.depth_metres = 4.;
+        let a = run(&m.prepare_plan(&r).unwrap(), &options()).unwrap();
+        r.selection = GeometrySelection::DepthRange;
+        let plan = m.prepare_plan(&r).unwrap();
+        assert_eq!(plan.selection_report().selected_objects, 2);
+        let b = run(&plan, &options()).unwrap();
+        assert_eq!(
+            format!("{:?}", a.view.segments),
+            format!("{:?}", b.view.segments)
+        );
+        assert!(!b.view.segments.is_empty());
+        let target_visible = |v: &ProjectedView| {
+            v.segments.iter().any(|s| {
+                s.contributors
+                    .iter()
+                    .any(|c| v.attributions[c.0].origin.object.0 == 0)
+            })
+        };
+        assert!(!target_visible(&b.view), "occluder must hide target edges");
+        m.meshes.retain(|mesh| mesh.object != 1);
+        let revealed = run(&m.prepare_plan(&r).unwrap(), &options()).unwrap();
+        assert!(
+            target_visible(&revealed.view),
+            "removing occluder must reveal target edges"
+        );
+    }
+    #[test]
+    fn far_plane_rounding_keeps_projected_face_with_zero_margin() {
+        let mut m = model();
+        m.meshes = vec![IfcMesh {
+            object: 0,
+            positions: vec![0., 0., -1e-17, 1., 0., -1e-17, 0., 1., -1e-17],
+            indices: vec![0, 1, 2],
+        }];
+        m.objects[0].bounds_local_metres = Some(Bounds3 {
+            min_metres: [0., 0., -1e-17f32 as f64],
+            max_metres: [1., 1., -1e-17f32 as f64],
+        });
+        m.objects.truncate(1);
+        let mut r = prep(GeometrySelection::All);
+        r.cut_elevation_metres = m.anchor[2] + 1.;
+        r.depth_metres = 1.;
+        r.boundary_margin_metres = 0.;
+        let a = run(&m.prepare_plan(&r).unwrap(), &options()).unwrap();
+        r.selection = GeometrySelection::DepthRange;
+        let b = run(&m.prepare_plan(&r).unwrap(), &options()).unwrap();
+        assert!(!a.view.segments.is_empty());
+        assert_eq!(a.view.segments.len(), b.view.segments.len());
+    }
     fn model() -> PreparedIfc {
         let id = || PersistentId {
             scheme: "test".into(),

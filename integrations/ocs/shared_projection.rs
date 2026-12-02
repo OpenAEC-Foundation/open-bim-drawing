@@ -41,20 +41,7 @@ fn selected_lines(
         selection_report.total_objects,
         selection_report.selected_triangles
     );
-    let options = ProjectionOptions {
-        identity_policy: IdentityPolicy::AllowSnapshotLocalObjects,
-        tolerances: GeometryTolerances {
-            edge_snap_metres: 1e-4,
-            min_segment_metres: 1e-4,
-            crease_angle_radians: 20f64.to_radians(),
-        },
-        visibility: DepthRasterOptions {
-            long_side_pixels: 2048,
-            min_pixel_metres: 1e-4,
-            absolute_bias_metres: 0.02,
-            pixel_bias: 4.,
-        },
-    };
+    let options = projection_options();
     let result_id = fresh_result_id()?;
     let report = plan
         .project(
@@ -150,6 +137,35 @@ mod tests {
     use super::*;
     use crate::ifc_plan::{entities, load_model_for_source, source};
 
+    #[test]
+    fn directory_paths_keep_basename_source_and_frame_keys() {
+        let source = super::super::source_basename("C:/models/two-walls.ifc");
+        let m = load_model_for_source(super::super::TWO_WALLS_FIXTURE, source).unwrap();
+        let plan = m
+            .prepared
+            .prepare_plan(&PlanPreparation {
+                cut_elevation_metres: 1.2,
+                depth_metres: 3.,
+                boundary_margin_metres: 1e-4,
+                selection: GeometrySelection::DepthRange,
+            })
+            .unwrap();
+        let output = plan
+            .project(
+                PersistentIdRef {
+                    scheme: "test",
+                    value: "path-test",
+                },
+                None,
+                &projection_options(),
+            )
+            .unwrap();
+        assert_eq!(output.view.sources[0].identity.value, "two-walls.ifc");
+        assert_eq!(
+            output.view.generation.scene_frame.coordinate_system.value,
+            "two-walls.ifc"
+        );
+    }
     fn assert_covered(expected: &[PlanLine], actual: &[PlanLine]) {
         for line in expected {
             let a = line.start;
@@ -262,5 +278,22 @@ mod tests {
             .elements
             .iter()
             .any(|o| o.step_id == 40 && o.global_id.is_empty())));
+    }
+}
+
+fn projection_options() -> ProjectionOptions {
+    ProjectionOptions {
+        identity_policy: IdentityPolicy::AllowSnapshotLocalObjects,
+        tolerances: GeometryTolerances {
+            edge_snap_metres: 1e-4,
+            min_segment_metres: 1e-4,
+            crease_angle_radians: 20f64.to_radians(),
+        },
+        visibility: DepthRasterOptions {
+            long_side_pixels: 2048,
+            min_pixel_metres: 1e-4,
+            absolute_bias_metres: 0.02,
+            pixel_bias: 4.,
+        },
     }
 }

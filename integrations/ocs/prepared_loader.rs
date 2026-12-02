@@ -28,7 +28,16 @@ pub(super) fn load(bytes: &[u8], label: &str) -> Result<PlanModel, String> {
             profile: IfcPreparationProfile::OcsCompatibleV1,
         },
     )
-    .map_err(|e| format!("{}: {}", e.code, e.message))?;
+    .map_err(|e| {
+        if e.code == "ifc.invalid_step" {
+            format!(
+                "Choose an IFC file with STEP content (.ifc). {}: {}",
+                e.code, e.message
+            )
+        } else {
+            format!("{}: {}", e.code, e.message)
+        }
+    })?;
     for d in &report.diagnostics {
         log::warn!("IFC preparation: {}: {}", d.code, d.message);
     }

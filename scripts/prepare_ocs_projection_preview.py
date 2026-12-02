@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import re
 import tomllib
+import hashlib
+import json
 
 PIN = "f50150bf4bda58d18b9e7376ae480d23ede67721"
 
@@ -21,10 +23,16 @@ def reader_manifest(s, core):
     return s
 
 def source_load_site(s, label):
-    return s.replace('ifc_plan::load_model(&bytes)',f'ifc_plan::load_model_for_source(&bytes, {label})')
+    old=f'ifc_plan::load_model_for_source(&bytes, {label})'
+    new=f'ifc_plan::load_model_for_source(&bytes, ifc_plan::source_basename({label}))'
+    return s.replace('ifc_plan::load_model(&bytes)',new).replace(old,new)
 
 def reader_module(s):
-    if 'mod prepared_loader;' in s: return s
+    s=s.replace('pub fn source_basename(path: &str) -> &str { path }','pub fn source_basename(path: &str) -> &str { std::path::Path::new(path).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or(path) }')
+    if 'mod prepared_loader;' in s:
+        if 'pub fn source_basename(' not in s:
+            s += '\npub fn source_basename(path: &str) -> &str { std::path::Path::new(path).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or(path) }\n'
+        return s
     s=s.replace('    meshes: Vec<Mesh>,','    #[cfg(not(feature = "shared-projection"))]\n    meshes: Vec<Mesh>,\n    #[cfg(feature = "shared-projection")]\n    prepared: bim_drawing_ifc::PreparedIfc,\n    #[cfg(feature = "shared-projection")]\n    pub preparation_warnings: Vec<String>,',1)
     for target in ['use ifc_lite_core::','use ifc_lite_geometry::','use ifc_lite_processing::','use sha2::','fn global_id(','fn read_project_and_storeys(','pub fn load_model(']:
         s=s.replace(target,'#[cfg(not(feature = "shared-projection"))]\n'+target,1)
@@ -37,6 +45,9 @@ mod prepared_loader;
 pub fn load_model(bytes: &[u8]) -> Result<PlanModel, String> {
     load_model_for_source(bytes, "ocs-preview-input")
 }
+pub fn source_basename(path: &str) -> &str {
+    std::path::Path::new(path).file_name().and_then(std::ffi::OsStr::to_str).unwrap_or(path)
+}
 pub fn load_model_for_source(bytes: &[u8], source: &str) -> Result<PlanModel, String> {
     #[cfg(feature = "shared-projection")]
     { prepared_loader::load(bytes, source) }
@@ -47,8 +58,15 @@ pub fn load_model_for_source(bytes: &[u8], source: &str) -> Result<PlanModel, St
     return s
 
 def preview_lockfile(text):
-    """Add only the dependency-free local package and the ocs_io dependency."""
+    """Apply the two-local-package delta produced by Cargo on the pinned graph."""
     packages=tomllib.loads(text)["package"]
+    reader={"name":"bim-drawing-ifc","version":"0.1.0","dependencies":["bim-drawing","ifc-lite-core","ifc-lite-geometry","ifc-lite-processing","sha2 0.11.1"]}
+    existing_reader=[p for p in packages if p["name"]=="bim-drawing-ifc"]
+    io=next((p for p in packages if p["name"]=="ocs_io"),{})
+    if not existing_reader and "bim-drawing-ifc" in io.get("dependencies",[]):
+        raise ValueError("Missing reader lock package")
+    if existing_reader and (existing_reader!=[reader] or "bim-drawing-ifc" not in io.get("dependencies",[])):
+        raise ValueError("Incomplete or conflicting reader lock graph")
     existing=[p for p in packages if p["name"]=="bim-drawing"]
     if existing and existing!=[{"name":"bim-drawing","version":"0.1.0"}]:
         raise ValueError("Conflicting bim-drawing lock entry")
@@ -66,7 +84,23 @@ def preview_lockfile(text):
         anchor=base64.group()
         block=block.replace(anchor,anchor+' "bim-drawing",\n',1)
         text=text[:match.start()]+block+text[match.end():]
+    if not existing_reader:
+        entry='\n[[package]]\nname = "bim-drawing-ifc"\nversion = "0.1.0"\ndependencies = [\n'+''.join(f' "{d}",\n' for d in reader['dependencies'])+']\n'
+        following=next(m for m in re.finditer(r'\n\[\[package\]\]\nname = "([^"]+)"\n',text) if m.group(1)>"bim-drawing-ifc")
+        text=text[:following.start()]+entry+text[following.start():]
+        match=re.search(r'\n\[\[package\]\]\nname = "ocs_io"\n.*?(?=\n\[\[package\]\]|\Z)',text,re.S)
+        block=match.group().replace(' "bim-drawing",\n',' "bim-drawing",\n "bim-drawing-ifc",\n',1)
+        text=text[:match.start()]+block+text[match.end():]
     return text
+
+def validate_pinned_lock(text):
+    graph=tomllib.loads(text)
+    graph['package']=[p for p in graph['package'] if p['name'] not in ['bim-drawing','bim-drawing-ifc']]
+    for p in graph['package']:
+        if p['name']=='ocs_io': p['dependencies']=[d for d in p['dependencies'] if d not in ['bim-drawing','bim-drawing-ifc']]
+    digest=hashlib.sha256(json.dumps(graph,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    if digest!='b32be5392dee48a1cb03b45b30dd2635496dc4942c5f9cde4b5414e71d259996':
+        raise ValueError("OCS dependencies differ from the inspected pinned lock graph")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -78,6 +112,7 @@ def main():
     if head!=PIN:
         raise SystemExit("This preview patch supports only the inspected pinned OCS revision")
     # Validate the lock transformation before writing any source/manifests.
+    validate_pinned_lock((repo/'Cargo.lock').read_text(encoding='utf-8'))
     preview_lockfile((repo/'Cargo.lock').read_text(encoding='utf-8'))
     def update(name, transform):
         path=repo/name
@@ -118,7 +153,7 @@ def main():
     captured=(core/'docs/verification/ifc-preparation/ocs-before-loader.json').read_bytes()
     if not baseline.exists() or baseline.read_bytes()!=captured:
         baseline.write_bytes(captured)
-    print('Reader dependency graph must be resolved once by Cargo; later checks use --locked.')
+    print('Installed reviewed two-package lock delta; checks/builds can use --locked.')
     print(f'Prepared opt-in OCS projection preview at {repo}')
 
 if __name__=='__main__':main()

@@ -181,3 +181,28 @@ fn empty_model_is_valid() {
     assert!(model.objects().is_empty());
     assert_eq!(model.storeys().len(), 1);
 }
+
+#[test]
+fn step_section_trivia_and_declared_schema_are_respected() {
+    let text = std::str::from_utf8(WALLS).unwrap();
+    for (from, to) in [
+        ("HEADER;", "HEADER /* header */ ;"),
+        ("DATA;", "DATA /* data */ ;"),
+        ("ENDSEC;", "ENDSEC ;"),
+        ("ISO-10303-21;", "ISO-10303-21 ;"),
+    ] {
+        assert!(
+            load_ifc(text.replace(from, to).as_bytes(), &options()).is_ok(),
+            "{to}"
+        );
+    }
+    for bad in [
+        text.replace("'IFC4'", "'OTHER' /* 'IFC4' */"),
+        text.replace("END-ISO-10303-21;", "GARBAGE; END-ISO-10303-21;"),
+    ] {
+        assert_eq!(
+            load_ifc(bad.as_bytes(), &options()).unwrap_err().code,
+            "ifc.invalid_step"
+        );
+    }
+}

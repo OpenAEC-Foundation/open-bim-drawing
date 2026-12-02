@@ -63,24 +63,58 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
         }
     }
     let text = std::str::from_utf8(&masked).map_err(|_| fail())?;
-    let trimmed = text.trim();
-    if !trimmed.starts_with("ISO-10303-21;") || !trimmed.ends_with("END-ISO-10303-21;") {
+    // Consume every section in order. Quoted/comment text is already masked,
+    // so semicolons here are actual statement boundaries.
+    let mut cursor = 0;
+    fn statement<'a>(text: &'a str, cursor: &mut usize) -> Option<(usize, &'a str)> {
+        let start = *cursor;
+        let end = start + text[start..].find(';')?;
+        *cursor = end + 1;
+        Some((start, text[start..end].trim()))
+    }
+    let (_, opening) = statement(text, &mut cursor).ok_or_else(fail)?;
+    if opening != "ISO-10303-21" {
         return Err(fail());
     }
-    let header = text.find("HEADER;").ok_or_else(fail)?;
-    let header_end = header + text[header..].find("ENDSEC;").ok_or_else(fail)?;
-    let data = header_end + text[header_end..].find("DATA;").ok_or_else(fail)? + 5;
-    let end = data + text[data..].find("ENDSEC;").ok_or_else(fail)?;
-    let schema = header
-        + text[header..header_end]
-            .find("FILE_SCHEMA")
-            .ok_or_else(fail)?;
-    let schema_end = schema + text[schema..header_end].find(';').ok_or_else(fail)?;
-    let schema_text = String::from_utf8_lossy(&content[schema..schema_end]).to_ascii_uppercase();
-    if !["'IFC2X3'", "'IFC4'", "'IFC4X3"]
-        .iter()
-        .any(|s| schema_text.contains(s))
-    {
+    let (_, header) = statement(text, &mut cursor).ok_or_else(fail)?;
+    if header != "HEADER" {
+        return Err(fail());
+    }
+    loop {
+        let (_, record) = statement(text, &mut cursor).ok_or_else(fail)?;
+        if record == "ENDSEC" {
+            break;
+        }
+        if record.is_empty() || !record.ends_with(')') {
+            return Err(fail());
+        }
+    }
+    let schema = ifc_lite_core::parser::header::first_declared_schema(
+        content,
+        ifc_lite_core::SchemaFamily::of_file_schema,
+    )
+    .ok_or_else(fail)?;
+    if !matches!(
+        schema,
+        ifc_lite_core::SchemaFamily::Ifc2x3
+            | ifc_lite_core::SchemaFamily::Ifc4
+            | ifc_lite_core::SchemaFamily::Ifc4x3
+    ) {
+        return Err(fail());
+    }
+    let (_, section) = statement(text, &mut cursor).ok_or_else(fail)?;
+    if section != "DATA" {
+        return Err(fail());
+    }
+    let data = cursor;
+    let end = loop {
+        let (start, record) = statement(text, &mut cursor).ok_or_else(fail)?;
+        if record == "ENDSEC" {
+            break start;
+        }
+    };
+    let (_, terminal) = statement(text, &mut cursor).ok_or_else(fail)?;
+    if terminal != "END-ISO-10303-21" || !text[cursor..].trim().is_empty() {
         return Err(fail());
     }
     let mut level = 0i64;
@@ -101,7 +135,7 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
         return Err(fail());
     }
     let mut scanner = ifc_lite_core::EntityScanner::new(content);
-    let mut decoder = ifc_lite_core::EntityDecoder::new(content);
+    let decoder = ifc_lite_core::EntityDecoder::new(content);
     // The backend scanner deliberately skips unrecognized text. Reject unconsumed
     // DATA statements here instead of accepting a partially read model.
     let mut ids = std::collections::BTreeSet::new();
@@ -134,7 +168,11 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
     let mut project = false;
     let mut decoded = 0;
     while let Some((_, kind, start, end)) = scanner.next_entity() {
-        decoder.decode_at(start, end).map_err(|_| fail())?;
+        decoder.decode_at_uncached(start, end).map_err(|_| fail())?;
+        #[cfg(test)]
+        if decoder.get_cached(1).is_some() {
+            RETAINED.with(|n| n.set(n.get() + 1));
+        }
         decoded += 1;
         project |= kind.eq_ignore_ascii_case("IFCPROJECT");
     }
@@ -142,4 +180,14 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
         return Err(fail());
     }
     Ok(content)
+}
+
+#[cfg(test)]
+thread_local! { static RETAINED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+#[cfg(test)]
+#[test]
+fn admission_does_not_retain_decoded_records() {
+    RETAINED.with(|n| n.set(0));
+    check_step_envelope(include_bytes!("../tests/fixtures/two-walls.ifc")).unwrap();
+    assert_eq!(RETAINED.with(|n| n.get()), 0);
 }
