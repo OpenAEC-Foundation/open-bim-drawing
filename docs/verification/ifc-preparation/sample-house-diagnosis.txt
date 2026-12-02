@@ -1,0 +1,89 @@
+schema=IFC4 meshes=219 unit_scale=Some(0.001)
+ProcessingStats {
+    total_meshes: 219,
+    total_vertices: 51658,
+    total_triangles: 25132,
+    parse_time_ms: 110,
+    entity_scan_time_ms: 78,
+    lookup_time_ms: 5,
+    preprocess_time_ms: 26,
+    geometry_time_ms: 118,
+    total_time_ms: 229,
+    from_cache: false,
+    total_csg_failures: 1,
+    products_with_failures: 1,
+    degenerate_triangles_dropped: 0,
+    refused_input_elements: 0,
+    refused_prepass_records: 0,
+    point_cache_hits: 85334,
+    point_cache_misses: 10679,
+    faceted_brep_time_ms: 0,
+    geometry_diagnostics: Some(
+        GeometryDiagnostics {
+            schema_version: 6,
+            total_csg_failures: 1,
+            products_with_failures: 1,
+            hosts_with_openings: 3,
+            classification: ClassificationSummary {
+                rectangular: 7,
+                diagonal: 0,
+                non_rectangular: 0,
+                total: 7,
+            },
+            failures_by_reason: [
+                ReasonCount {
+                    reason: "KernelError",
+                    count: 1,
+                },
+            ],
+            silent_no_ops: 0,
+            rect_fast: RectFastSummary {
+                fired: 1,
+                openings_cut: 2,
+                defer_host_not_box: 1,
+                defer_not_through: 0,
+                defer_off_face: 0,
+                defer_near_edge: 0,
+                defer_no_openings: 0,
+                defer_too_many_openings: 0,
+            },
+            worst_hosts: [
+                WorstHost {
+                    product_id: 2327,
+                    ifc_type: "IfcWall",
+                    openings: 2,
+                    csg_failures: 1,
+                    first_failure_label: Some(
+                        "KernelError",
+                    ),
+                    bbox: Some(
+                        HostBbox {
+                            min: [
+                                -1.8348494,
+                                -1.3914176,
+                                0.0,
+                            ],
+                            max: [
+                                7.1201515,
+                                -1.1014177,
+                                2.8210928,
+                            ],
+                        },
+                    ),
+                    triangle_count: Some(
+                        193,
+                    ),
+                },
+            ],
+            oversized_ref_drops: 0,
+            total_unsupported_items: 0,
+            unsupported_items_by_type: [],
+            budget_refusals: [],
+            total_budget_refusals: 0,
+        },
+    ),
+}
+affected_product=2327
+global_id=Some("3cUkl32yn9qRSPvBJVyWy4") name=Some("Basic Wall:Wall-Ext_102Bwk-75Ins-100LBlk-12P:285459")
+fallback_mesh type=IfcWall vertices=236 triangles=193
+build-slot: released
