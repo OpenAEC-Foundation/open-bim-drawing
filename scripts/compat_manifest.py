@@ -66,7 +66,10 @@ def verify(data):
     if actual != data:
         raise ValueError("Frozen export input changed")
 
-def verify_reference(reference, fixtures, fixture_bytes, evidence):
+def canonical_sha(value):
+    return sha(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
+
+def verify_reference(reference, fixtures, fixture_bytes, evidence, reference_bytes=None):
     consumer = reference.get("consumer")
     if reference.get("schema") != 1 or consumer not in evidence:
         raise ValueError("Invalid reference identity/schema")
@@ -97,6 +100,32 @@ def verify_reference(reference, fixtures, fixture_bytes, evidence):
                         raise ValueError("Invalid exported source set")
                 elif sources is not None:
                     raise ValueError("Suite reference must not invent source attribution")
+    if reference_bytes is None or json.loads(reference_bytes) != reference:
+        raise ValueError("Original export bytes required for integrity verification")
+    if sha(reference_bytes) != expected.get("output_sha256"):
+        raise ValueError("Export output changed after its recorded run")
+
+def verify_run_record(reference, expected, root):
+    record_bytes = (root / expected["run_record"]).read_bytes()
+    if sha(record_bytes) != expected["run_record_sha256"]:
+        raise ValueError("Changed independent export run record")
+    record = json.loads(record_bytes)
+    receipt = json.loads((root / record["receipt"]).read_bytes())
+    manifest = json.loads((root / record["manifest"]).read_bytes())
+    if (record.get("schema") != 1 or record.get("consumer") != reference["consumer"]
+            or record.get("base_sha") != reference["base_sha"]
+            or record.get("output_sha256") != expected["output_sha256"]
+            or record.get("case_count") != len(reference["cases"])):
+        raise ValueError("Run record does not identify this export")
+    if (receipt.get("admitted") is not True or receipt.get("drain_confirmed") is not True
+            or receipt.get("exit_code") != 0 or receipt.get("request_id") != record["request_id"]
+            or canonical_sha(receipt) != record["receipt_canonical_sha256"]):
+        raise ValueError("Export lacks a successful drained runner receipt")
+    if canonical_sha(manifest) != record["manifest_canonical_sha256"]:
+        raise ValueError("Changed generation manifest")
+    for key in ("consumer", "base_sha", "files", "originals", "fixture_sha256", "profile", "verifier_sha256"):
+        if reference.get(key) != manifest.get(key):
+            raise ValueError("Export differs from its generation manifest: " + key)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -122,11 +151,13 @@ def main():
         verify(data)
     else:
         reference_path = Path(args.reference)
-        data = json.loads(reference_path.read_bytes())
+        reference_bytes = reference_path.read_bytes()
+        data = json.loads(reference_bytes)
         evidence_path = Path(args.evidence).resolve()
         evidence = json.loads(evidence_path.read_bytes())
         fixture_bytes = Path(args.fixtures).read_bytes()
-        verify_reference(data, json.loads(fixture_bytes), fixture_bytes, evidence)
+        verify_reference(data, json.loads(fixture_bytes), fixture_bytes, evidence, reference_bytes)
+        verify_run_record(data, evidence[data["consumer"]], evidence_path.parents[2])
         if reference_path.stem != data["consumer"] + "-" + data["base_sha"][:8]:
             raise ValueError("Reference filename does not match consumer/base")
         adapter = evidence_path.parents[2] / evidence[data["consumer"]]["adapter"]

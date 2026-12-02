@@ -127,7 +127,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
                             scheme: "bim-drawing".into(),
                             value: "downward-plan".into(),
                         },
-                        revision: "1".into(),
+                        revision: "2".into(),
                     },
                     output_contract_version: 1,
                 },

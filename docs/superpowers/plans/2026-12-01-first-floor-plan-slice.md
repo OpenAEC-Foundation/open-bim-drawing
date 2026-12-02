@@ -10,6 +10,10 @@
 
 **Spec:** [Input](../specs/2026-12-01-projection-input-design.md), [output](../specs/2026-12-01-projected-view-design.md), [consumer audit](../specs/2026-12-01-projection-consumer-compatibility.md), and [manual continuity examples](../specs/2026-12-01-projected-view-continuity-examples.md). The Scope section records the user's approved first-slice boundary; broader future capabilities in those documents are not automatically part of this implementation.
 
+## Execution status — 2 December 2026
+
+Tasks 0–5 and 8 are verified; the six Important findings from the single final review have failing regressions and passing corrections. Tasks 6/7 produced genuine seven-case reference exports with frozen original kernels, and their minimal patches are retained here. Consumer commits and broader application checks remain open. Task 9 core checks passed (42 Rust tests, 10 Python tests, Clippy, WASM library, executed example and formatting); complete application verification and integration/cleanup remain open. A lighter kernel harness is proposed, not implemented. See [verification](../../verification/first-floor-plan-slice.md) for precise evidence and deferred Minor findings. Checked steps use the recorded execution rulings where implementation test grouping differs from the original plan.
+
 ## Global Constraints
 
 - Borrow existing buffers; do not introduce a comprehensive IFC/IFCX model, IFC parser, renderer or CAD dependency in the core.
@@ -146,11 +150,11 @@ pub(crate) struct ConsolidationOutput {
 
 **Interfaces:** Produces the approved license/source map and explicit frozen baseline required by every source-import task.
 
-- [ ] Record Suite `50bae3d24f4df55fe47ed739ac4cf4d2c826fa96` and OCS `f50150bf4bda58d18b9e7376ae480d23ede67721`, their relevant source/header hashes, and the proposed extracted functions from drawing.rs/ifc_plan/section.rs.
-- [ ] Obtain or locate the maintainers' explicit source/license agreement. Record evidence, chosen package license and required notices. Suite-origin LGPL and the OCS adaptation's GPL headers must not be silently blended or relicensed. This is a reviewable administrative gate, not a fabricated unit test. If evidence is absent, mark OPEN and do not import/adapt implementation code; planning itself can finish.
-- [ ] At execution, invoke the worktree skill and resolve one authorized core worktree plus existing/managed consumer worktrees. Read their instructions and record actual branches, heads, paths and resolved caches. If current source differs from the pins, refresh the comparison deliberately and record why; do not silently substitute main.
-- [ ] Inspect existing build/process coordination before the first heavy check. Use the same installed runner and wait policy for every compilation in this plan. No worktree/build is created during plan preparation.
-- [ ] Review/commit only the provenance and execution records; proceed to Task 1 only when the source-import gate is satisfied. No public issue message, PR or push is implied by this plan.
+- [x] Record Suite `50bae3d24f4df55fe47ed739ac4cf4d2c826fa96` and OCS `f50150bf4bda58d18b9e7376ae480d23ede67721`, their relevant source/header hashes, and the proposed extracted functions from drawing.rs/ifc_plan/section.rs.
+- [x] Record the published license and user rightsholder grant (approved execution ruling supersedes a bespoke maintainers' agreement). Record evidence, chosen package license and required notices. Suite-origin LGPL and the OCS adaptation's GPL headers must not be silently blended or relicensed. This is a reviewable administrative gate, not a fabricated unit test. If evidence is absent, mark OPEN and do not import/adapt implementation code; planning itself can finish.
+- [x] At execution, invoke the worktree skill and resolve one authorized core worktree plus existing/managed consumer worktrees. Read their instructions and record actual branches, heads, paths and resolved caches. If current source differs from the pins, refresh the comparison deliberately and record why; do not silently substitute main.
+- [x] Inspect existing build/process coordination before the first heavy check. Use the same installed runner and wait policy for every compilation in this plan. No worktree/build is created during plan preparation.
+- [x] Review/commit only the provenance and execution records; proceed to Task 1 only when the source-import gate is satisfied. No public issue message, PR or push is implied by this plan.
 
 ### Task 1: Validated public contract and a useful empty result
 
@@ -160,18 +164,18 @@ pub(crate) struct ConsolidationOutput {
 `validate(request: &ProjectionRequest<'_>) -> Result<(), ProjectionFailure>`.
 Until geometry stages exist, nonempty supported work must fail explicitly rather than return falsely empty output.
 
-- [ ] Create only the minimal manifests and empty lib needed to compile a failing test, with edition 2021 and the Task 0 approved license. Add dev-only serde_json, not projection bodies. Define the schema above and the initial empty/invalid fixture support within this same tested task.
-- [ ] Add failing input tests named `invalid_index_is_failure`, `strict_identity_rejects_local`, `strict_identity_rejects_unattributed_range`, `unsupported_modes_fail_explicitly`, and `empty_view_is_complete`. Assert error codes, not English message strings: `input.invalid_reference`, `input.invalid_buffer`, `input.nonfinite_geometry`, `input.invalid_placement`, `input.local_identity_forbidden`, and `input.unsupported_request`. Include malformed lengths, NaN, zero/negative scale and singular placement. The unsupported test covers crop, noncanonical view basis, seam groups and Derivations mode. Positive geometry-preservation tests under permissive identity belong to Task 2.
-- [ ] Make `empty_view_is_complete` assert empty segments, bounds None, derivations None, Complete status, preserved source/object tables and coverage NotRequested for unrequested roles. Strict rejection must not be disguised as an empty successful result.
-- [ ] Run the focused red check; confirm the intended missing API/assertion fails, not a network/toolchain accident:
+- [x] Create only the minimal manifests and empty lib needed to compile a failing test, with edition 2021 and the Task 0 approved license. Add dev-only serde_json, not projection bodies. Define the schema above and the initial empty/invalid fixture support within this same tested task.
+- [x] Add failing input tests named `invalid_index_is_failure`, `strict_identity_rejects_local`, `strict_identity_rejects_unattributed_range`, `unsupported_modes_fail_explicitly`, and `empty_view_is_complete`. Assert error codes, not English message strings: `input.invalid_reference`, `input.invalid_buffer`, `input.nonfinite_geometry`, `input.invalid_placement`, `input.local_identity_forbidden`, and `input.unsupported_request`. Include malformed lengths, NaN, zero/negative scale and singular placement. The unsupported test covers crop, noncanonical view basis, seam groups and Derivations mode. Positive geometry-preservation tests under permissive identity belong to Task 2.
+- [x] Make `empty_view_is_complete` assert empty segments, bounds None, derivations None, Complete status, preserved source/object tables and coverage NotRequested for unrequested roles. Strict rejection must not be disguised as an empty successful result.
+- [x] Run the focused red check; confirm the intended missing API/assertion fails, not a network/toolchain accident:
 
 ```powershell
 python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3600 --label "bim-drawing: input contract" -- cargo test -p bim-drawing --test input_contract
 ```
 
-- [ ] Implement the minimal contract/validation. No declared MSRV or runtime dependencies. Ignore `/target/` and `/outputs/compat/`, preserving any existing cache configuration. Capture full numerical options and generator semantic-profile identity in successful results. Emit the already specified `identity.snapshot_local` warning when an allowed participating local object is actually processed; that positive path is tested in Task 2.
-- [ ] Rerun the same check; require every named test to run and pass, with no silent skip. Generate/retain Cargo.lock once dependencies resolve; subsequent checks use `--locked`.
-- [ ] Commit: `feat: add validated projection input and owned output contracts`.
+- [x] Implement the minimal contract/validation. No declared MSRV or runtime dependencies. Ignore `/target/` and `/outputs/compat/`, preserving any existing cache configuration. Capture full numerical options and generator semantic-profile identity in successful results. Emit the already specified `identity.snapshot_local` warning when an allowed participating local object is actually processed; that positive path is tested in Task 2.
+- [x] Rerun the same check; require every named test to run and pass, with no silent skip. Generate/retain Cargo.lock once dependencies resolve; subsequent checks use `--locked`.
+- [x] Commit: `feat: add validated projection input and owned output contracts`.
 
 ### Task 2: Sourced cut-plane intersections
 
@@ -180,18 +184,18 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 **Interfaces:** Consumes Task 1. Produces
 `cut(request: &ProjectionRequest<'_>, tables: &mut SourceTables) -> Result<StageOutput, ProjectionFailure>`.
 
-- [ ] Write `box_cut_is_sourced`: use a unit box with corners x/y/z in `[0,1]`, view origin `[0,0,0.5]`, depth 1, cut enabled and projected/occlusion work disabled for this stage. Assert the cut-line union is exactly the square perimeter at x/y 0 and 1 within `1e-4` m; every span identifies source `S`, object `A`, CutIntersection and Cut role. Triangulation subdivision count is not the expected result.
-- [ ] Add `cut_material_and_style_survive`: two attributed ranges of one object retain their distinct material/style attribution; supplying a style requires the matching catalog context. Add coplanar/tangent/degenerate cases according to the input spec's stated cut policy.
-- [ ] Add `local_identity_is_diagnosed` and `unattributed_layer_range_is_preserved_when_allowed` using actual cut geometry and permissive identity mode. Assert the visible cut survives, its identity remains SnapshotLocal and `identity.snapshot_local` identifies the affected object. This completes Review Focus 1 without requiring an unimplemented geometry stage to return success in Task 1.
-- [ ] Run the red check:
+- [x] Write `box_cut_is_sourced`: use a unit box with corners x/y/z in `[0,1]`, view origin `[0,0,0.5]`, depth 1, cut enabled and projected/occlusion work disabled for this stage. Assert the cut-line union is exactly the square perimeter at x/y 0 and 1 within `1e-4` m; every span identifies source `S`, object `A`, CutIntersection and Cut role. Triangulation subdivision count is not the expected result.
+- [x] Add `cut_material_and_style_survive`: two attributed ranges of one object retain their distinct material/style attribution; supplying a style requires the matching catalog context. Add coplanar/tangent/degenerate cases according to the input spec's stated cut policy.
+- [x] Add `local_identity_is_diagnosed` and `unattributed_layer_range_is_preserved_when_allowed` using actual cut geometry and permissive identity mode. Assert the visible cut survives, its identity remains SnapshotLocal and `identity.snapshot_local` identifies the affected object. This completes Review Focus 1 without requiring an unimplemented geometry stage to return success in Task 1.
+- [x] Run the red check:
 
 ```powershell
 python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3600 --label "bim-drawing: sourced cuts" -- cargo test -p bim-drawing --locked --test floor_plan box_cut_is_sourced -- --exact
 ```
 
-- [ ] Implement triangle reading, affine/unit/view conversion and the agreed plane intersection, carrying attribution with each transient segment. Read f32/f64 buffers without a second persistent BIM mesh. Do not create fill loops, hatch geometry or persistent line IDs. A projected request remains unsupported until Tasks 3-4 are complete.
-- [ ] Run `cargo test -p bim-drawing --locked --test floor_plan` through the same runner prefix and `--wait-seconds 3600`; require the cut/material/policy tests to pass.
-- [ ] Commit: `feat: generate source-attributed floor-plan cuts`.
+- [x] Implement triangle reading, affine/unit/view conversion and the agreed plane intersection, carrying attribution with each transient segment. Read f32/f64 buffers without a second persistent BIM mesh. Do not create fill loops, hatch geometry or persistent line IDs. A projected request remains unsupported until Tasks 3-4 are complete.
+- [x] Run `cargo test -p bim-drawing --locked --test floor_plan` through the same runner prefix and `--wait-seconds 3600`; require the cut/material/policy tests to pass.
+- [x] Commit: `feat: generate source-attributed floor-plan cuts`.
 
 ### Task 3: Geometric feature edges with stable attribution under batching
 
@@ -200,17 +204,17 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 **Interfaces:** Consumes validated batches/SourceTables. Produces
 `feature_edges(request: &ProjectionRequest<'_>, tables: &mut SourceTables) -> Result<StageOutput, ProjectionFailure>`.
 
-- [ ] Write unit tests `edges::tests::flat_quad_has_no_triangulation_diagonal`, `edges::tests::creased_faces_keep_the_crease`, `edges::tests::batch_partition_does_not_change_edges`, and `edges::tests::shared_mesh_preserves_distinct_occurrences`. Assert a planar two-triangle quad has its four outer edges and no diagonal; use a 90-degree face meeting for the crease test, well beyond the 20-degree threshold.
-- [ ] Use the quad `(0,0,-1),(1,0,-1),(1,1,-1),(0,1,-1)` with indices `[0,1,2,0,2,3]`, view origin zero and depth 2. For the crease use faces `[(0,0,-0.5),(1,0,-0.5),(0,1,-0.5)]` and `[(1,0,-0.5),(0,0,-0.5),(0,0,-1.5)]`; the shared horizontal edge must survive. This avoids accidentally testing a crease seen end-on as a point.
-- [ ] Make the occurrence test include two objects borrowing one mesh at different placements and one duplicated attribution range of the exact same object/mesh/placement. Different objects remain distinct; a duplicate range must not inflate incidence. Separately supplied coincident meshes follow the explicitly recorded baseline policy and retain source attribution.
-- [ ] Run red then green using this command:
+- [x] Write unit tests `edges::tests::flat_quad_has_no_triangulation_diagonal`, `edges::tests::creased_faces_keep_the_crease`, `edges::tests::batch_partition_does_not_change_edges`, and `edges::tests::shared_mesh_preserves_distinct_occurrences`. Assert a planar two-triangle quad has its four outer edges and no diagonal; use a 90-degree face meeting for the crease test, well beyond the 20-degree threshold.
+- [x] Use the quad `(0,0,-1),(1,0,-1),(1,1,-1),(0,1,-1)` with indices `[0,1,2,0,2,3]`, view origin zero and depth 2. For the crease use faces `[(0,0,-0.5),(1,0,-0.5),(0,1,-0.5)]` and `[(1,0,-0.5),(0,0,-0.5),(0,0,-1.5)]`; the shared horizontal edge must survive. This avoids accidentally testing a crease seen end-on as a point.
+- [x] Make the occurrence test include two objects borrowing one mesh at different placements and one duplicated attribution range of the exact same object/mesh/placement. Different objects remain distinct; a duplicate range must not inflate incidence. Separately supplied coincident meshes follow the explicitly recorded baseline policy and retain source attribution.
+- [x] Run red then green using this command:
 
 ```powershell
 python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3600 --label "bim-drawing: feature edges" -- cargo test -p bim-drawing --locked --lib engine::edges::tests
 ```
 
-- [ ] Implement scene-level welded edge collection, boundary/crease classification and slab clipping using the agreed source baseline. Keep per-edge contributor sets; do not infer them from flattened final lines. Record ambiguous-topology diagnostics rather than inventing stable features. Do not add a per-object contour switch.
-- [ ] Commit after the focused tests pass: `feat: extract attributed floor-plan feature edges`.
+- [x] Implement scene-level welded edge collection, boundary/crease classification and slab clipping using the agreed source baseline. Keep per-edge contributor sets; do not infer them from flattened final lines. Record ambiguous-topology diagnostics rather than inventing stable features. Do not add a per-object contour switch.
+- [x] Commit after the focused tests pass: `feat: extract attributed floor-plan feature edges`.
 
 ### Task 4: Depth-raster visibility and independent participation
 
@@ -219,16 +223,16 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 **Interfaces:** Consumes Task 3 edges and reads occluding triangles from the same frozen request. Produces
 `visible(request: &ProjectionRequest<'_>, edges: Vec<RawSegment>) -> Result<VisibilityOutput, ProjectionFailure>`.
 
-- [ ] Add `below_cut_projects`: a box wholly below the cut has no Cut-role geometry and has projected outer geometry with its source. Add `near_face_hides_back_edge`: an edge at depth 1 is covered over an interior interval by an occluder at depth 0.1, with separation well beyond the declared depth bias. Assert the middle is absent and both remaining visible spans retain only the edge's source, never the occluder's source.
-- [ ] Add `occluder_only_emits_no_own_lines`, `crossing_slab_faces_are_clipped`, `outside_faces_do_not_index_outside_raster`, and `empty_projection_is_complete`. The crossing test has a triangle crossing the near plane and another crossing the far depth plane; no illegal raster reads or invented cut/crop boundary lines are permitted.
-- [ ] Run the focused red/green check:
+- [x] Add `below_cut_projects`: a box wholly below the cut has no Cut-role geometry and has projected outer geometry with its source. Add `near_face_hides_back_edge`: an edge at depth 1 is covered over an interior interval by an occluder at depth 0.1, with separation well beyond the declared depth bias. Assert the middle is absent and both remaining visible spans retain only the edge's source, never the occluder's source.
+- [x] Add `occluder_only_emits_no_own_lines`, `crossing_slab_faces_are_clipped`, `outside_faces_do_not_index_outside_raster`, and `empty_projection_is_complete`. The crossing test has a triangle crossing the near plane and another crossing the far depth plane; no illegal raster reads or invented cut/crop boundary lines are permitted.
+- [x] Run the focused red/green check:
 
 ```powershell
 python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3600 --label "bim-drawing: visibility" -- cargo test -p bim-drawing --locked --test floor_plan
 ```
 
-- [ ] Implement the existing depth-raster approach with the pinned resolution/bias/sampling behavior and source tags on surviving fragments. Record actual raster dimensions/origin/pixel/bias/sampling values. Clamp/check indices, detect allocation overflow and return failure on invalid/resource-limited work. Do not implement hidden-line drawing or retained derivation evidence.
-- [ ] Commit after the named visibility tests pass: `feat: project visible edges with preserved source attribution`.
+- [x] Implement the existing depth-raster approach with the pinned resolution/bias/sampling behavior and source tags on surviving fragments. Record actual raster dimensions/origin/pixel/bias/sampling values. Clamp/check indices, detect allocation overflow and return failure on invalid/resource-limited work. Do not implement hidden-line drawing or retained derivation evidence.
+- [x] Commit after the named visibility tests pass: `feat: project visible edges with preserved source attribution`.
 
 ### Task 5: Final visible output, overlap attribution and placement invariance
 
@@ -238,7 +242,7 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 `consolidate(request: &ProjectionRequest<'_>, cut: Vec<RawSegment>, projected: Vec<RawSegment>, tables: &SourceTables) -> Result<ConsolidationOutput, ProjectionFailure>`
 and the complete supported `project` path.
 
-- [ ] Add `coincident_cut_collects_both_sources` and `partial_overlap_has_exact_sources`. Use vertical triangles yielding cut intervals A=`[0,6]` and B=`[4,10]` at y=0, z=0. One exact construction uses A vertices `(0,0,-1),(0,0,1),(12,0,1)` and B `(4,0,-1),(4,0,1),(16,0,1)`. Assert:
+- [x] Add `coincident_cut_collects_both_sources` and `partial_overlap_has_exact_sources`. Use vertical triangles yielding cut intervals A=`[0,6]` and B=`[4,10]` at y=0, z=0. One exact construction uses A vertices `(0,0,-1),(0,0,1),(12,0,1)` and B `(4,0,-1),(4,0,1),(16,0,1)`. Assert:
 
 ```rust
 assert_eq!(sources_at(&view, [2.0, 0.0]), ["S:A"]);
@@ -247,11 +251,11 @@ assert_eq!(sources_at(&view, [8.0, 0.0]), ["S:B"]);
 assert!(view.derivations.is_none());
 ```
 
-- [ ] Add `short_attribution_atom_is_not_erased` directly against consolidation, with valid long raw spans A=`[0,1]`, B=`[0.5,2]`, C=`[0.50005,2.5]`. The atom `[0.5,0.50005]` must exist with contributors A/B and not C, even though its length is below `1e-4` m. Inspect the atom endpoints/contributor set directly; do not make a boundary-tolerant point query that hides the distinction. All input spans exceed the minimum run length, so this test isolates post-threshold provenance atomization.
-- [ ] Add `cut_and_projected_roles_do_not_collapse`, `conflicting_styles_are_retained_and_diagnosed`, `reordered_input_handles_keep_source_keys` and `rebasing_and_units_preserve_world_lines`. For rebasing use external scene origin `[1000000,2000000,0]`; shift it by `[10,0,0]` while subtracting 10 from local positions and view-origin x. Compare reconstructed external cut endpoints. A millimetre input with scale `0.001` must equal the corresponding metre scene. Cover both position buffer precisions.
-- [ ] Run red/green with the Task 4 floor_plan command and the focused unit group `cargo test -p bim-drawing --locked --lib engine::consolidate::tests`, each through a separate runner admission with `--wait-seconds 3600`.
-- [ ] Implement role-separated overlap atomization, attribution interning/conflict diagnostics, bounds, complete object coverage and generation metadata. Do not retain source depths, pre-crop supports, link tables or maximal hidden-support normalization for None mode. All supported public fixture tests now pass.
-- [ ] Commit: `feat: assemble directly attributed visible projection output`.
+- [x] Add `short_attribution_atom_is_not_erased` directly against consolidation, with valid long raw spans A=`[0,1]`, B=`[0.5,2]`, C=`[0.50005,2.5]`. The atom `[0.5,0.50005]` must exist with contributors A/B and not C, even though its length is below `1e-4` m. Inspect the atom endpoints/contributor set directly; do not make a boundary-tolerant point query that hides the distinction. All input spans exceed the minimum run length, so this test isolates post-threshold provenance atomization.
+- [x] Add `cut_and_projected_roles_do_not_collapse`, `conflicting_styles_are_retained_and_diagnosed`, `reordered_input_handles_keep_source_keys` and `rebasing_and_units_preserve_world_lines`. For rebasing use external scene origin `[1000000,2000000,0]`; shift it by `[10,0,0]` while subtracting 10 from local positions and view-origin x. Compare reconstructed external cut endpoints. A millimetre input with scale `0.001` must equal the corresponding metre scene. Cover both position buffer precisions.
+- [x] Run red/green with the Task 4 floor_plan command and the focused unit group `cargo test -p bim-drawing --locked --lib engine::consolidate::tests`, each through a separate runner admission with `--wait-seconds 3600`.
+- [x] Implement role-separated overlap atomization, attribution interning/conflict diagnostics, bounds, complete object coverage and generation metadata. Do not retain source depths, pre-crop supports, link tables or maximal hidden-support normalization for None mode. All supported public fixture tests now pass.
+- [x] Commit: `feat: assemble directly attributed visible projection output`.
 
 ### Task 6: Frozen OCS reference exporter
 
@@ -300,17 +304,17 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 
 **Interfaces:** Test `consumer_parity` reads both recorded schema-1 baselines, verifies their identities/hashes and compares the new core on those exact fixtures. This is same-input regression comparison, not old/new revision correspondence or a CAD continuity matcher.
 
-- [ ] Add failing tests `both_reference_exports_are_required`, `changed_fixture_hash_fails_closed`, `cut_geometry_matches_consumers`, `visible_geometry_matches_consumers` and `ocs_source_intervals_match`. A missing/stale export fails; there is no skip flag or fallback to hand-written output.
-- [ ] Canonicalize straight geometry for comparison by role and collinear interval coverage, removing only harmless endpoint direction/order/subdivision differences. For OCS also compare full source sets on each overlap interval. For Suite separately test new-core source attribution against authored fixture expectations, since the old line output lacks that information. Do not infer identity merely from numeric runtime handles.
-- [ ] Compare coordinates using the declared `1e-4` m edge-snap scale on these small prepared fixtures; material/style/source sets must match their exact expected records. If f32/f64 arithmetic or raster sampling causes a substantive mismatch, record/resolve the numeric policy before accepting it. Do not widen tolerances to hide missing or newly visible geometry. Check independent source-ID preservation even where geometry coverage is equal.
-- [ ] Run the red/green comparison gate:
+- [x] Add failing tests `both_reference_exports_are_required`, `changed_fixture_hash_fails_closed`, `cut_geometry_matches_consumers`, `visible_geometry_matches_consumers` and `ocs_source_intervals_match`. A missing/stale export fails; there is no skip flag or fallback to hand-written output.
+- [x] Canonicalize straight geometry for comparison by role and collinear interval coverage, removing only harmless endpoint direction/order/subdivision differences. For OCS also compare full source sets on each overlap interval. For Suite separately test new-core source attribution against authored fixture expectations, since the old line output lacks that information. Do not infer identity merely from numeric runtime handles.
+- [x] Compare coordinates using the declared `1e-4` m edge-snap scale on these small prepared fixtures; material/style/source sets must match their exact expected records. If f32/f64 arithmetic or raster sampling causes a substantive mismatch, record/resolve the numeric policy before accepting it. Do not widen tolerances to hide missing or newly visible geometry. Check independent source-ID preservation even where geometry coverage is equal.
+- [x] Run the red/green comparison gate:
 
 ```powershell
 python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3600 --label "bim-drawing: consumer parity" -- cargo test -p bim-drawing --locked --test consumer_parity
 ```
 
-- [ ] Document intended adapter-level differences: valid empty core results versus OCS command errors; role-separated core records versus OCS CAD precedence; and typed metadata versus coordinate-only Suite lines. No unexplained kernel difference is accepted as parity. Existing duplicate/coincident behavior can be recorded as a known baseline limitation rather than silently fixed here.
-- [ ] Commit generated small references, comparison tests and their provenance: `test: compare shared floor plans with frozen OCS and Suite references`.
+- [x] Document intended adapter-level differences: valid empty core results versus OCS command errors; role-separated core records versus OCS CAD precedence; and typed metadata versus coordinate-only Suite lines. No unexplained kernel difference is accepted as parity. Existing duplicate/coincident behavior can be recorded as a known baseline limitation rather than silently fixed here.
+- [x] Commit generated small references, comparison tests and their provenance: `test: compare shared floor plans with frozen OCS and Suite references`.
 
 ### Task 9: Complete verification, usage example and handoff
 
@@ -318,8 +322,8 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 
 **Interfaces:** Produces a usable crate and a self-contained example exercising `project` with an in-memory scene; no file loader, GUI or persistent drawing editor.
 
-- [ ] Add the example using one small box fixture expressed directly in Rust, print counts and source keys, and document supported/unsupported requests, strict/local identity policies, source-licensed provenance, None evidence default and remaining consumer boundaries. Do not claim optional evidence, curves, regions, browser runtime tests or stable CAD updates exist.
-- [ ] Run formatting once after final edits, then the required native checks separately so each heavy command releases the shared slot:
+- [x] Add the example using one small box fixture expressed directly in Rust, print counts and source keys, and document supported/unsupported requests, strict/local identity policies, source-licensed provenance, None evidence default and remaining consumer boundaries. Do not claim optional evidence, curves, regions, browser runtime tests or stable CAD updates exist.
+- [x] Run formatting once after final edits, then the required native checks separately so each heavy command releases the shared slot:
 
 ```powershell
 cargo fmt --all -- --check
@@ -329,9 +333,9 @@ python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3
 python C:\Users\bjorn\.codex\tools\build-slot\build_slot.py run --wait-seconds 3600 --label "bim-drawing: floor-plan example" -- cargo run -p bim-drawing --locked --example floor_plan
 ```
 
-- [ ] The library-only WASM target is the one justified extra target. If unavailable, install/prepare it through the same coordinated finite-command policy; leave the check open if that cannot complete. Do not substitute a production web bundle. Verify the example actually runs, reports nonempty cut geometry and source `S:A`, and uses None evidence; successful compilation alone is not proof of its runtime output.
+- [x] The library-only WASM target is the one justified extra target. If unavailable, install/prepare it through the same coordinated finite-command policy; leave the check open if that cannot complete. Do not substitute a production web bundle. Verify the example actually runs, reports nonempty cut geometry and source `S:A`, and uses None evidence; successful compilation alone is not proof of its runtime output.
 - [ ] Finish required checks for modified consumer helpers under their actual repository rules. Record the original command, source/ref/profile, real result, runner receipt and any blockers. The audited OCS CI command is `cargo test --workspace --locked`; Suite's includes `cargo test --release --locked` and web checks. Do not invent a universal reduced gate or mark an unrun required check passed.
-- [ ] Self-review fixture families against the scope: cut, below-cut projection, occlusion, overlap/provenance, units/origin and valid empty output. Confirm all default results have no retained derivation data, and unsupported evidence/crop/seams/view modes fail explicitly. Reuse unchanged verification results instead of generating extra profiles or full rebuilds.
+- [x] Self-review fixture families against the scope: cut, below-cut projection, occlusion, overlap/provenance, units/origin and valid empty output. Confirm all default results have no retained derivation data, and unsupported evidence/crop/seams/view modes fail explicitly. Reuse unchanged verification results instead of generating extra profiles or full rebuilds.
 - [ ] Audit own and other local/remote task branches and worktrees in all repositories used, including pins/open PRs and unique material. Retain active shared caches and exact regeneration evidence. Remove only own obsolete worktrees/refs after integration or verified source-only replacement; other tasks' leftovers require explicit authorization. Never archive whole caches or stop other jobs.
 - [ ] Report exact commits, generated-reference provenance, checks that ran, unresolved gates, and retained worktrees/caches with their reason. No runtime-parity success is reported until both real consumer exports and Task 8 pass. Production adoption/publishing is a subsequent explicit task.
 

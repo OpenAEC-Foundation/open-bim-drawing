@@ -1,54 +1,69 @@
-# First floor-plan slice execution record
+# First floor-plan slice verification
 
-Plan: [approved plan](../superpowers/plans/2026-12-01-first-floor-plan-slice.md).
-Status: execution in progress. Do not treat the slice as complete until both real consumer exports and parity checks pass.
+Status2December2026: the shared core and the single independent review fix pass are implemented and verified. Both genuine consumer reference exports were generated successfully. Broad consumer workspace/release checks are NOT complete: the interrupted OCS workspace check has no accepted terminal receipt; Suite release never has a completed receipt. A lighter verification strategy was proposed in response to the user; no application CI pass or waiver is inferred.
 
-## Checkouts and caches
+## Core results
 
-- Core: `C:/Users/bjorn/.codex/worktrees/first-floor-plan/Open BIM Drawing`, branch `feat/first-floor-plan`, base `ea024af4a4d901897fef46a61a380b5856932787`. One Cargo cache: `target/` in this worktree.
-- OCS reference: `C:/Users/bjorn/.codex/worktrees/first-floor-plan-consumers/ocs`, branch `codex/shared-floor-plan-reference`, pinned base `f50150bf4bda58d18b9e7376ae480d23ede67721`; its own default `target/` and original `.cargo/config.toml` retained.
-- Suite reference: `C:/Users/bjorn/.codex/worktrees/first-floor-plan-consumers/suite`, same task branch name in that repository, pinned base `50bae3d24f4df55fe47ed739ac4cf4d2c826fa96`; default `target/` and original config/features retained.
+| Check | Actual result |
+| --- | --- |
+| cargo test --workspace --locked |42 passed:2 unit,4 genuine parity,28 floor-plan,8 input tests |
+| Python unittest scripts/tests/test_compat_manifest.py |10 passed, including edited-output rejection |
+| cargo clippy --workspace --all-targets --locked -- -D warnings | Passed |
+| cargo check -p bim-drawing --lib --locked --target wasm32-unknown-unknown | Passed; compile qualification only |
+| cargo run -p bim-drawing --locked --example floor_plan |4 cut +4 projected segments, source S:A, evidence None |
+| cargo fmt --all -- --check | Passed |
 
-The user confirmed Suite had no local checkout and that OCS checkouts exist under IFCCAD/.worktrees. The older `ocs-ifc2plan` checkout has substantial uncommitted changes, on `ifc2plan` at `d550d12cc8dd1193938b10a209b792d0d6607b3e`; it was left intact. Its dependent worktrees are also retained for their owners. No existing cache was moved or compiler configuration changed.
+Every heavy command used the shared Windows runner, explicit --wait-seconds3600, the same core target/ cache and honest1GiB core/0.5GiB Python estimates. No limits, compiler features or test thread settings were raised. Receipts under references/ record actual admission, exit and authoritative drain; incomplete pending receipts are not accepted evidence.
 
-## Checks observed so far
+## Genuine original-consumer exports
 
-All finite compiler/test work uses the installed shared runner with `--wait-seconds 3600`. Before the first compile, status was idle and an elevated process inspection found no unwrapped Cargo/rustc/Clippy/CMake/Ninja/Trunk work.
+OCS base f50150bf4bda58d18b9e7376ae480d23ede67721; Suite base50bae3d24f4df55fe47ed739ac4cf4d2c826fa96. Each original kernel utility test ran exactly once successfully and exported all seven prepared F32 fixtures. The kernels were unchanged except an exact test-child declaration addition. Source/helper/fixture bytes were checked before and after generation. The original source SHA256 values and reviewed helper hashes are in ../provenance/reference-sources.json.
 
-- Contract tests: observed six expected RED failures, then 6/6 passed.
-- Sourced cuts: observed five unsupported-stage failures, then 5/5 passed.
-- Feature edges: observed four unsupported-stage failures, then floor-plan suite 9/9 passed. The planned edge assertions run through the public integration API rather than a duplicate private test group.
-- Visibility: observed six unsupported-stage failures, then floor-plan suite 15/15 passed.
-- Consolidation: observed missing interval-operation failure, then full core tests 28/28 passed (21 public geometry, 6 contract, 1 short attribution atom).
-- Hidden attribution retention: observed the expected assertion failure before pruning; the focused green run passed and the full suite passed.
-- Python freeze tests: observed six missing-implementation errors, then 6/6 passed. Added reference-integrity coverage then observed the intended missing-operation failure; all 8 Python tests passed.
-- Consumer parity: all four tests executed and failed explicitly for missing actual exports. No handmade golden or skip path is supplied.
-- OCS/Suite utility export builds have started with their exact planned `--locked --lib ... -- --ignored --exact` commands, without the required environment variables for their first RED run. Compilation is ongoing. Their production kernels have only a test-child declaration addition.
+The full cold dependency compilations took46m34s(OCS) and50m37s(Suite). Their subsequent export invocations took34.58s and15.70s to finish Cargo preparation, then1.14s and0.99s for the actual seven-case utility test. These are shared-machine test observations, not exclusive benchmarks or performance guarantees.
 
-A small explicit memory estimate (0.5 GiB) is used for stdlib Python/Git fixture tests; a 1 GiB estimate for the dependency-free core parity build follows the observed sub-GiB fresh core compilations. Consumer cold builds retain the runner's conservative defaults. No queue cancellation, resource-limit increase or process termination is used.
+OCS request bdf65cffce184bef9744ab5d2263dc9e and Suite request f2851d5c10024379a60161bc3a3d5804 have admitted=true, exit_code=0, drain_confirmed=true. The baseline byte digests are independently recorded in references/*-run.json alongside canonical generation-manifest/runner-receipt digests. Edited lines, duplicated lines or replaced verifier identity are rejected before interval comparison. The raw reference files have not been hand-edited.
 
-## Numerical profile and deliberate boundaries
+Generation used verifier source at commit32ea3ce. Its archived manifests are historical snapshots, including machine paths. The current stronger integrity checker validates the actual output/run evidence; it does not pretend those historical manifests were generated by the newer verifier. Regeneration must prepare a new manifest with the current tool and capture a new real run.
 
-Runtime f64 arithmetic, edge snap/min geometric-visible run 1e-4 m, crease angle 20 degrees, depth raster long side 2048/min pixel 1e-4 m, bias 0.02 + 4 pixels, sampling 1.5 samples/pixel. Additional inherited thresholds: normal magnitude 1e-12, constant-depth edge denominator 1e-9, raster triangle area 1e-9 pixels squared and barycentric tolerance -1e-4. Consolidation bins normalized directions at 1e-10 and line offsets at the requested edge snap, retaining exact interval endpoints for attribution atomization. Minimum length is applied before atomization.
+OCS supplies exact full source/object key sets; Suite supplies coordinates/roles only, sources:null. Comparison uses collinear interval coverage at1e-4m tolerance and OCS source coverage, allowing harmless direction/order/subdivision differences. Core-only metadata, flags, local identity, F64, units and rebasing have independent authored tests. This is same-input regression, not continuity matching or production adapter adoption.
 
-Depth polygons are clipped at both slab ends; raster extent still includes the original intersecting face vertices, preserving the source extent policy. Checked raster and per-edge sampling limits are 16,777,216 cells/steps. A source fingerprint identifies unreleased core builds; it is a generation label, not a cryptographic integrity guarantee.
+## Independent review and correction
 
-Scene-level adjacency preserves the legacy coincident-face limitation. Equal-normal separately attributed coincident facets can suppress each other's contours; ambiguous incidence is diagnosed. Per-object contours are future work. Same exact object/mesh/triangle/placement occurrence is counted once while retaining all contributions.
+One fresh-context review by gpt-6.2-astra examined the whole branch. Six Important findings were accepted. Every correction had an observed failing regression first; the full core and Python suites are green after the one fix pass:
 
-Core roles stay separate; OCS CAD endpoint-role precedence is outside comparison. Valid empty core output is Complete even where an OCS command may reject no lines. Suite's original output is coordinate-only and is never assigned invented source keys. Comparison is same-input regression, not continuity matching. Full Suite Cut regions/hatching and production CAD/XREF integration remain later work.
+- Coarse direction/offset bin collision could invent shared source attribution: candidate endpoints now need actual perpendicular-distance agreement, and line parameters use a local anchor.
+- Panning changed the welding grid: grid phase is anchored in the external coordinate frame without constructing huge absolute vertex coordinates. Compensated rebasing and panning are tested.
+- A planar occluder exactly on the cut plane was discarded: the slab is now closed at both ends.
+- Near-constant-depth edges crossing the near plane were order dependent: actual nonzero depth changes are clipped before the constant-depth case.
+- Reference output bytes were not bound to a successful actual run: independent output digests and manifest/receipt bindings now guard the gate.
+- Inconsistent winding on two incident faces had no warning: same-direction traversal is diagnosed while retaining the declared legacy crease policy.
 
-## Open gates
+Deferred Minor findings: cut-only zero-area triangles lack a dedicated warning; the build fingerprint includes OS-native path separators. The first causes no incorrect stroke from degenerate geometry; the second is a platform-specific implementation label, not a cryptographic integrity guarantee.
 
-Actual OCS and Suite exports, post-export frozen-input verification, full parity, final native tests/Clippy/WASM/example checks, applicable consumer CI checks, final independent review and cleanup audit remain OPEN. No final parity/completion claim is made here.
-Inherited raw cut intersections in both consumer kernels reject only zero-length lines; the shared core applies its approved 1e-4 m geometric minimum. Reference metadata records cut_min_segment_metres=0 separately from the visible-run minimum. The common parity fixtures stay above that cutoff; no all-input bitwise/kernel-equivalence claim is made.
-Observed upstream build warning (unmodified OCS): crates/ocs_model/src/entities/table.rs:304, whole_text_inline_height is dead code. This is not a shared-core Clippy result and the frozen consumer source is left intact.
+## Semantic profile and limits
 
-## Actual frozen comparison
+Unreleased downward-plan semantic revision2, output contract1. Default edge snap/min geometric-visible run1e-4m, crease20degrees, depth-raster long side2048/min pixel1e-4m, bias0.02+4pixels, sampling1.5per pixel. Extra numeric policy: normal magnitude1e-12; raster area1e-9pixels squared; barycentric tolerance-1e-4; raster/edge sampling limits16,777,216. Constant-depth clipping applies only to actual zero depth change. Welding uses external-frame grid phase and half-up ties; consolidation bins at1e-10 directions and requested snap are candidate lookup only. Minimum run length is applied before contributor atomization; short attribution atoms are retained.
 
-Both consumer utility tests completed successfully with exactly one executed test and seven exported cases. Post-export source/helper/fixture verification succeeded. The two genuine baseline files and source-only exporter artifacts are checked in; original manifests and authoritative runner receipts are retained under `docs/verification/references/`.
+The original consumers reject only zero-length raw cuts and use a strict occluder prefilter. The core applies the approved1e-4m cut minimum and the tested closed slab. Grid anchoring/tie behavior and shallow clipping are explicit qualified improvements, not a claim of all-input bitwise parity. The seven common cases remain in agreement without widening comparison tolerances.
 
-OCS export request `bdf65cffce184bef9744ab5d2263dc9e` and Suite export request `f2851d5c10024379a60161bc3a3d5804` both have admitted=true, exit_code=0 and drain_confirmed=true. OCS export peak commit was158826496 bytes; its static small-scene bound and unchanged fully compiled context supported the explicit1GiB estimate.
+Legacy scene-level coincident-face incidence is retained, with ambiguity warnings. Per-object contours, mesh repair, production Suite Cut regions/hatching, OCS CAD/XREF migration, crop, seams, curves, retained derivations and continuity matching remain outside this slice. Unsupported request modes fail explicitly. Complete output is relative to the supplied scene/profile, including valid empty output.
 
-`cargo test --workspace --locked` through the runner passed37 tests: 1 short-attribution-atom unit test,4 genuine consumer-parity tests,24 floor-plan tests and8 input tests. The three added robustness tests were each observed RED before correction: view-space key overflow incorrectly returned Complete; extreme finite coordinates timed out in NaN interval processing; signed-zero placements caused zero edges instead of four. View-relative key/extent validation, finite interval checks and canonical signed-zero placement keys resolve those cases. The full suite is green after those changes.
+## Application checks and interruption
 
-The required OCS workspace check is now running, with the original LC_ALL=C and original command/features/cache. It uses an honest12GiB estimate based on the heavy initial consumer compilation and additional application test targets; the runner chose solo admission/compiler jobs1. This is a required workspace feature-union check, not an extra cache location. Core Clippy/WASM/example and Suite release/web gates remain pending.
+OCS cargo test --workspace --locked was started with original LC_ALL=C/config/features/default cache. The user interrupted the turn. Its receipt remains pending; no test pass is claimed. On2December the coordinator archived the exact uncertain owner0ad3216378164c6fb82b0385541b2ff3 under the operator procedure after supervisor/witness/Job absence, free PID lease, exclusive byte0+byte1 gates and fresh process review. A real benchmark admission/active/exit0/release probe confirmed slot recovery. This is an administrative recovery, not historical drain evidence or an application test result.
+
+Suite cargo test --release --locked also has no completed receipt and is OPEN. Old exec sessions disappeared. They were not silently replayed after recovery. Original upstream warnings were left intact (dead code in OCS model/I/O/render, deprecation/unused imports in application wrappers; unused imports/mutability in Suite).
+
+## Verification tiers proposed to the user
+
+Routine core changes run the small core/native/Clippy/WASM/example and frozen-reference integrity/parity gates. Original references are reused when their input/kernel/helper identities remain unchanged. For changed upstream projection source, a small harness can compile the exact original OCS section.rs with Mesh, and Suite drawing.rs with minimal model/SectionBox access plus glam; it must first reproduce both genuine application exports. Such a harness tests kernel mathematics, not production-model adapter integration. Broad application checks belong to actual consumer integration or changes that affect those paths. The harness is a proposal, not yet implemented or claimed equivalent.
+
+## Retained checkouts and caches
+
+Core worktree C:/Users/bjorn/.codex/worktrees/first-floor-plan/Open BIM Drawing, branch feat/first-floor-plan; original design checkout C:/Users/bjorn/Documents/OpenAEC/Open BIM Drawing on docs/projection-input-design. Both remain for review before integration; no push/merge/publication occurred.
+
+Pinned reference checkouts C:/Users/bjorn/.codex/worktrees/first-floor-plan-consumers/{ocs,suite}, each codex/shared-floor-plan-reference, retain their test-only additions. Their source patches and generation evidence are selected in this repository. Their broader consumer gates/consumer commits remain open. The core target/ and each consumer's original default target/ are retained for this active work; no alternate review target caches were created. Shared Cargo registry/git sources remain required by the original lockfile pins.
+
+Other-owner OCS checkouts under IFCCAD/.worktrees were inspected read-only: ocs-ifc2plan(ref ifc2plan, d550d12cc8dd1193938b10a209b792d0d6607b3e) has substantial uncommitted content; selection-ray-xline-studio(detached a29fddd861e2b8dd4fefe1c1a9cacf20baead4a7) has modified .cargo/config.toml and Cargo.lock; xref-placement-studio(ref shared-file-sources-studio,e9eade00844ea4d4a2d689e7558856afe2a84ac9) is clean but integration/dependency status is unconfirmed. They are retained, not classified as obsolete: integration/replacement and owner authorization are unresolved. No other task's worktree, branch or cache was deleted.
+
+Final read-only audit on 2 December reconfirmed both pinned consumer branches and their test-only uncommitted helpers. Live remote head queries found no published feat/first-floor-plan or docs/projection-input-design branch in core, nor codex/shared-floor-plan-reference in either consumer. Consumer commits/checks remain open; no retained checkout is classified as obsolete.

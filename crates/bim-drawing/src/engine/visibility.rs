@@ -47,7 +47,7 @@ pub(crate) fn visible(
             let c = cut::triangle(r, &b, &mesh, t);
             let lo = c.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
             let hi = c.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
-            if hi > 0. && lo < r.input.view.depth_metres {
+            if hi >= 0. && lo <= r.input.view.depth_metres {
                 faces.push(c);
             }
         }

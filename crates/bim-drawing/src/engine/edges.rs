@@ -9,7 +9,7 @@ pub(crate) fn at([a, b]: [[f64; 3]; 2], t: f64) -> [f64; 3] {
 pub(crate) fn clip([a, b]: [[f64; 3]; 2], depth: f64) -> Option<[[f64; 3]; 2]> {
     let (mut lo, mut hi) = (0f64, 1f64);
     let dz = b[2] - a[2];
-    if dz.abs() > 1e-9 {
+    if dz != 0. {
         let (u, v) = (-a[2] / dz, (depth - a[2]) / dz);
         lo = lo.max(u.min(v));
         hi = hi.min(u.max(v));
@@ -27,6 +27,8 @@ struct Edge {
     normal: [f64; 3],
     faces: usize,
     sharp: bool,
+    first_direction: bool,
+    ambiguous_winding: bool,
     batches: Vec<usize>,
 }
 pub(crate) fn feature_edges(
@@ -56,7 +58,18 @@ pub(crate) fn feature_edges(
         }
     }
     let snap = r.input.options.tolerances.edge_snap_metres;
-    let key = |p: [f64; 3]| p.map(|v| (v / snap).round() as i64);
+    // Keep the grid anchored in the external frame while using local magnitudes.
+    // A common integer grid offset is irrelevant to adjacency. Half-up ties
+    // commute with that offset, unlike rounding relative to the moving camera.
+    let scene_origin = r.input.scene.frame().origin_metres;
+    let view_origin = r.input.view.frame.origin_metres;
+    let phase = std::array::from_fn::<_, 3, _>(|k| {
+        ((scene_origin[k] % snap) / snap + (view_origin[k] % snap) / snap).rem_euclid(1.)
+    });
+    let key = |p: [f64; 3]| {
+        let delta = [p[0], p[1], -p[2]];
+        std::array::from_fn(|k| (delta[k] / snap + phase[k] + 0.5).floor() as i64)
+    };
     let mut map: BTreeMap<([i64; 3], [i64; 3]), Edge> = BTreeMap::new();
     let mut diagnostics = vec![];
     for Face { c, batches } in occurrences.into_values() {
@@ -100,8 +113,13 @@ pub(crate) fn feature_edges(
                 normal: n,
                 faces: 0,
                 sharp: false,
+                first_direction: ka <= kb,
+                ambiguous_winding: false,
                 batches: vec![],
             });
+            if e.faces > 0 && e.first_direction == (ka <= kb) {
+                e.ambiguous_winding = true;
+            }
             e.faces += 1;
             e.sharp |= (0..3).map(|k| e.normal[k] * n[k]).sum::<f64>()
                 < r.input.options.tolerances.crease_angle_radians.cos();
@@ -110,10 +128,15 @@ pub(crate) fn feature_edges(
     }
     let mut segments = vec![];
     for e in map.into_values() {
-        if e.faces > 2 {
+        if e.faces > 2 || e.ambiguous_winding {
             diagnostics.push(Diagnostic {
                 code: "derivation.ambiguous_topology".into(),
-                message: "More than two incident faces; legacy face-count policy applied".into(),
+                message: if e.faces > 2 {
+                    "More than two incident faces; legacy face-count policy applied"
+                } else {
+                    "Shared edge has same-direction incident faces; legacy crease policy applied"
+                }
+                .into(),
                 severity: Severity::Warning,
                 stage: DiagnosticStage::Derivation,
                 target: DiagnosticTarget::Global,
@@ -146,4 +169,17 @@ pub(crate) fn feature_edges(
         segments,
         diagnostics,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn shallow_depth_crossing_is_order_independent() {
+        let a = [0., 0., -4e-10];
+        let b = [1., 0., 4e-10];
+        let expected = [[0.5, 0., 0.], b];
+        assert_eq!(clip([a, b], 2.).unwrap(), expected);
+        assert_eq!(clip([b, a], 2.).unwrap(), [expected[1], expected[0]]);
+    }
 }

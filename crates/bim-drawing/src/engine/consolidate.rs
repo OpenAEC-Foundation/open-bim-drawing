@@ -12,7 +12,7 @@ pub(crate) fn consolidate(
     struct Group {
         direction: [f64; 2],
         normal: [f64; 2],
-        offset: f64,
+        anchor: [f64; 2],
         spans: Vec<(f64, f64, AttributionIndex)>,
     }
     let mut segments = vec![];
@@ -21,7 +21,7 @@ pub(crate) fn consolidate(
         (ProjectionRole::Cut, cut),
         (ProjectionRole::Projected, projected),
     ] {
-        let mut groups = std::collections::BTreeMap::<[i64; 3], Group>::new();
+        let mut groups = std::collections::BTreeMap::<[i64; 3], Vec<Group>>::new();
         for s in raw {
             let [a, b] = s.ends;
             let len = length(s.ends);
@@ -53,14 +53,27 @@ pub(crate) fn consolidate(
                 (d[1] * 1e10).round() as i64,
                 (offset / r.input.options.tolerances.edge_snap_metres).round() as i64,
             ];
-            let g = groups.entry(key).or_insert_with(|| Group {
-                direction: d,
-                normal: n,
-                offset,
-                spans: vec![],
+            // A rounded bin locates candidates; it does not prove coincidence.
+            let candidates = groups.entry(key).or_default();
+            let matched = candidates.iter().position(|g| {
+                [a, b].iter().all(|p| {
+                    let distance =
+                        (p[0] - g.anchor[0]) * g.normal[0] + (p[1] - g.anchor[1]) * g.normal[1];
+                    distance.abs() <= r.input.options.tolerances.edge_snap_metres
+                })
             });
-            let u = g.direction[0] * a[0] + g.direction[1] * a[1];
-            let v = g.direction[0] * b[0] + g.direction[1] * b[1];
+            let index = matched.unwrap_or_else(|| {
+                candidates.push(Group {
+                    direction: d,
+                    normal: n,
+                    anchor: [a[0], a[1]],
+                    spans: vec![],
+                });
+                candidates.len() - 1
+            });
+            let g = &mut candidates[index];
+            let u = g.direction[0] * (a[0] - g.anchor[0]) + g.direction[1] * (a[1] - g.anchor[1]);
+            let v = g.direction[0] * (b[0] - g.anchor[0]) + g.direction[1] * (b[1] - g.anchor[1]);
             if !u.is_finite() || !v.is_finite() {
                 return Err(failure(
                     r,
@@ -72,12 +85,12 @@ pub(crate) fn consolidate(
                 g.spans.push((u.min(v), u.max(v), c));
             }
         }
-        for g in groups.into_values() {
+        for g in groups.into_values().flatten() {
             for (u, v, contributors) in atomize(g.spans) {
                 let p = |t: f64| {
                     [
-                        g.direction[0] * t + g.normal[0] * g.offset,
-                        g.direction[1] * t + g.normal[1] * g.offset,
+                        g.anchor[0] + g.direction[0] * t,
+                        g.anchor[1] + g.direction[1] * t,
                     ]
                 };
                 let presentation = &tables.attributions[contributors[0].0].presentation;
@@ -105,23 +118,6 @@ pub(crate) fn consolidate(
         segments,
         diagnostics,
     })
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn short_attribution_atom_is_not_erased() {
-        // Test the interval operation directly, before any geometric length filtering.
-        let spans = vec![
-            (0., 1., AttributionIndex(0)),
-            (0.5, 2., AttributionIndex(1)),
-            (0.50005, 2.5, AttributionIndex(2)),
-        ];
-        let atoms = atomize(spans);
-        assert!(atoms.iter().any(|(a, b, c)| *a == 0.5
-            && *b == 0.50005
-            && *c == vec![AttributionIndex(0), AttributionIndex(1)]));
-    }
 }
 fn atomize(spans: Vec<(f64, f64, AttributionIndex)>) -> Vec<(f64, f64, Vec<AttributionIndex>)> {
     let mut events = vec![];
@@ -158,4 +154,22 @@ fn atomize(spans: Vec<(f64, f64, AttributionIndex)>) -> Vec<(f64, f64, Vec<Attri
         out.push((x, end, contributors));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn short_attribution_atom_is_not_erased() {
+        // Test the interval operation directly, before any geometric length filtering.
+        let spans = vec![
+            (0., 1., AttributionIndex(0)),
+            (0.5, 2., AttributionIndex(1)),
+            (0.50005, 2.5, AttributionIndex(2)),
+        ];
+        let atoms = atomize(spans);
+        assert!(atoms.iter().any(|(a, b, c)| *a == 0.5
+            && *b == 0.50005
+            && *c == vec![AttributionIndex(0), AttributionIndex(1)]));
+    }
 }

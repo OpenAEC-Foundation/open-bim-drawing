@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "consumer": "ocs",
+  "base_sha": "f50150bf4bda58d18b9e7376ae480d23ede67721",
+  "output_sha256": "a3da73df5e7cff15a79ac9bf4fd9c2e6409632c167bf03b75460db42e82faabf",
+  "request_id": "bdf65cffce184bef9744ab5d2263dc9e",
+  "receipt": "docs/verification/references/ocs-export-receipt.json",
+  "receipt_canonical_sha256": "c66975618a9d97d274523f78b400c2f1e5bff418b00b2d3351031b65cdd3576f",
+  "manifest": "docs/verification/references/ocs-manifest.json",
+  "manifest_canonical_sha256": "83057a149be1359014a269a097fe4b688c683582ccef8aae3d0f9864614ec38a",
+  "case_count": 7
+}

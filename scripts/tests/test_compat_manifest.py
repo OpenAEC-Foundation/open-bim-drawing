@@ -11,6 +11,22 @@ compat = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(compat)
 
 class FreezeTests(unittest.TestCase):
+    def reject_edited_export(self,edit):
+        root=Path(__file__).resolve().parents[2]
+        source=root/"crates/bim-drawing/tests/baselines/ocs-f50150bf.json"
+        reference=json.loads(source.read_bytes());edit(reference)
+        target=self.root/source.name;target.write_bytes(json.dumps(reference).encode())
+        result=subprocess.run(["python",str(Path(compat.__file__)),"check-reference","--reference",str(target),"--fixtures",str(root/"crates/bim-drawing/tests/fixtures/cases.json"),"--evidence",str(root/"docs/provenance/reference-sources.json")],capture_output=True)
+        self.assertNotEqual(result.returncode,0,"edited export was accepted")
+
+    def test_edited_export_lines_are_rejected(self):
+        def duplicate(reference):
+            case=next(c for c in reference["cases"] if c["id"]=="box_cut")
+            case["cut"].append(case["cut"][0].copy())
+        self.reject_edited_export(duplicate)
+
+    def test_changed_verifier_identity_is_rejected(self):
+        self.reject_edited_export(lambda reference:reference.update(verifier_sha256="edited-verifier"))
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

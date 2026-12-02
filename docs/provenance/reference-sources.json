@@ -17,7 +17,10 @@
       "introduced_commit": "58efbca8aa50391314f98a8d1454a8cc3b6723da",
       "move_commit": "b15b759b1dfb0ddd191a5e978fd58fc2367db9e0",
       "original_and_pinned_section_blob": "52de5264d356fe263ee2567141f8163c55999675"
-    }
+    },
+    "output_sha256": "a3da73df5e7cff15a79ac9bf4fd9c2e6409632c167bf03b75460db42e82faabf",
+    "run_record": "docs/verification/references/ocs-run.json",
+    "run_record_sha256": "cda8ed41a10b868c18e8163aa301ac3ea94d10610caab8ee1bd456a981ca1904"
   },
   "suite": {
     "base_sha": "50bae3d24f4df55fe47ed739ac4cf4d2c826fa96",
@@ -31,6 +34,9 @@
       "src/drawing.rs": "9d62beac6c2cb874eac0dde5433023168a929b06b257c34d62913f1a9a8cc8ab",
       "src/model.rs": "454ce73c8a76ec096f6a5d74913850b7c86640fe529d89d9d757e5847aaf89f1",
       "src/drawing/shared_floor_plan_compat.rs": "cb4d9b24c329734bc21669cac51e9fce9c4238ac4d76c5cba93d75122964a203"
-    }
+    },
+    "output_sha256": "a78b1856567be52d67f963b23fb8f97344c120e500f28a799c86b840ff2ada9c",
+    "run_record": "docs/verification/references/suite-run.json",
+    "run_record_sha256": "2b463e961c82e8cf992832fb344f478c2ac9a3e25fcd1e0cd6e86e6aef625b87"
   }
 }

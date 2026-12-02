@@ -1,5 +1,127 @@
 mod support;
 #[test]
+fn nearby_bin_collision_does_not_invent_contributors() {
+    let mut s = FixtureScene::empty();
+    s.ids.push("B".into());
+    s.add(
+        vec![1e7, 0., -1., 1e7, 0., 1., 1e7 + 20., 0., 1.],
+        vec![0, 1, 2],
+        0,
+    );
+    s.add(
+        vec![
+            1e7,
+            0.0004,
+            -1.,
+            1e7,
+            0.0004,
+            1.,
+            1e7 + 20.,
+            0.0004000008,
+            1.,
+        ],
+        vec![0, 1, 2],
+        1,
+    );
+    let v = project(s.request("bin-collision")).unwrap().view;
+    assert_eq!(v.segments.len(), 2);
+    assert!(v.segments.iter().all(|s| s.contributors.len() == 1));
+    assert_eq!(sources_at(&v, [1e7 + 5., 0.]), ["S:A"]);
+    assert_eq!(sources_at(&v, [1e7 + 5., 0.0004000002]), ["S:B"]);
+}
+#[test]
+fn panning_and_rebasing_do_not_change_adjacency() {
+    let mut s = FixtureScene::empty();
+    s.add(
+        vec![0., 0.00004, -1., 1., 0.00004, -1., 0., 1., -1.],
+        vec![0, 1, 2],
+        0,
+    );
+    s.add(
+        vec![1., 0.00006, -1., 0., 0.00006, -1., 0., -1., -1.],
+        vec![0, 1, 2],
+        0,
+    );
+    for b in &mut s.batches {
+        b.flags = Participation {
+            cut: false,
+            project: true,
+            occlude: false,
+        };
+    }
+    let original = project(s.request("original-grid")).unwrap().view;
+    assert_eq!(sources_at(&original, [0.5, 0.00004]), ["S:A"]);
+    s.view.frame.origin_metres[1] = 0.00004;
+    let panned = project(s.request("panned-grid")).unwrap().view;
+    assert_eq!(sources_at(&panned, [0.5, 0.]), ["S:A"]);
+    s.origin[1] += 0.00003;
+    s.view.frame.origin_metres[1] -= 0.00003;
+    for b in &mut s.batches {
+        b.placement.translation_metres[1] -= 0.00003;
+    }
+    let rebased = project(s.request("rebased-grid")).unwrap().view;
+    let world = |v: &ProjectedView| {
+        lines(v, ProjectionRole::Projected)
+            .into_iter()
+            .map(|l| {
+                l.map(|p| {
+                    std::array::from_fn::<_, 2, _>(|k| {
+                        p[k] + v.generation.view.frame.origin_metres[k]
+                            + v.generation.scene_frame.origin_metres[k]
+                    })
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+    let base = world(&original);
+    for view in [&panned, &rebased] {
+        let transformed = world(view);
+        for (a, b) in [(&base, &transformed), (&transformed, &base)] {
+            for line in a {
+                for t in [0.25, 0.5, 0.75] {
+                    let p = std::array::from_fn::<_, 2, _>(|k| {
+                        line[0][k] + t * (line[1][k] - line[0][k])
+                    });
+                    assert!(b.iter().any(|[a, b]| {
+                        let d = [b[0] - a[0], b[1] - a[1]];
+                        let len = d[0].hypot(d[1]);
+                        let q = [p[0] - a[0], p[1] - a[1]];
+                        let along = (q[0] * d[0] + q[1] * d[1]) / len;
+                        ((q[0] * d[1] - q[1] * d[0]) / len).abs() <= 1e-4
+                            && along >= -1e-4
+                            && along <= len + 1e-4
+                    }));
+                }
+            }
+        }
+    }
+}
+#[test]
+fn cut_plane_occluder_hides_the_back_edge() {
+    let mut s = occlusion_scene();
+    for p in s.meshes[1].0.chunks_mut(3) {
+        p[2] = 0.;
+    }
+    let v = project(s.request("near-plane-occluder")).unwrap().view;
+    assert!(sources_at(&v, [5., 0.]).is_empty());
+    assert_eq!(sources_at(&v, [2., 0.]), ["S:A"]);
+}
+#[test]
+fn inconsistent_winding_is_diagnosed_without_silent_repair() {
+    let mut s = FixtureScene::quad();
+    s.meshes[0].1[3..6].copy_from_slice(&[0, 3, 2]);
+    let r = project(s.request("winding")).unwrap();
+    assert!(r
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "derivation.ambiguous_topology"));
+    assert_eq!(
+        r.view.segments.len(),
+        5,
+        "retain the declared legacy crease policy"
+    );
+}
+#[test]
 fn signed_zero_does_not_duplicate_one_occurrence() {
     let mut s = FixtureScene::quad();
     let mut p = placement();
