@@ -1,0 +1,30 @@
+{
+  "url": "http://127.0.0.1:8792/app/?embed=1",
+  "hidden_browser": true,
+  "startup": "passed",
+  "new_drawing": "passed",
+  "fixture": "two-walls.ifc",
+  "storey": "Ground floor (0.00 m)",
+  "cut_offset_metres": 1.2,
+  "depth_metres": 1.5,
+  "generate": "passed",
+  "visible_geometry": "two wall outlines",
+  "selected_line": {
+    "layer": "IFC-CUT",
+    "start_mm": [
+      -100,
+      -2000,
+      0
+    ],
+    "end_mm": [
+      -100,
+      2000,
+      0
+    ],
+    "source_file": "two-walls.ifc",
+    "ifc_type": "IFCWALL"
+  },
+  "captured_console_errors": [],
+  "browser_fixture_check": "passed; file chooser setFiles worked this run",
+  "timing_note": "Browser upload/observation call took 74.6 s; tool latency and application work were not separately measured. No benchmark or load-time claim."
+}

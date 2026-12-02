@@ -1,0 +1,14 @@
+{
+  "free_after": 361153699840,
+  "runtime_preserved": true,
+  "utc": "2026-12-02T15:29:27.1779938Z",
+  "free_before": 358607659008,
+  "removed": [
+    {
+      "path": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan\\Open BIM Drawing\\target",
+      "logical_bytes": 2940385379.0,
+      "files": 5707
+    }
+  ],
+  "scope": "core"
+}

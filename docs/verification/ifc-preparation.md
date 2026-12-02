@@ -71,8 +71,30 @@ compares full and filtered output from one load. Web output stages to
 `dist-prepared/app`, preserving served `dist/app` until replacement is verified.
 
 The single fresh review and its one fix pass are complete; see
-[review record](ifc-preparation/review.md). Updated web build and hidden browser
-startup verification remain OPEN at this checkpoint. Earlier broad OCS workspace and Suite release gates
-also remain OPEN; extraction does not turn interrupted checks into passes.
-Runtime needs only finished dist files. Compiler-cache/worktree retention will
-be recorded separately at delivery.
+[review record](ifc-preparation/review.md). The actual web build passed with
+confirmed admission and Job drain: main dev build 3m09, original release worker
+11.64 seconds. These are observational warm-build times, not a benchmark.
+All 32 frozen source/configuration files still matched the completed build.
+
+Hidden browser qualification passed: opened the new app, made a drawing, selected
+the real `two-walls.ifc`, saw Ground floor at 0 m with cut offset 1.2 m and depth
+1.5 m, and generated the plan. Both wall outlines rendered. Selecting a line showed
+`IFC-CUT`, coordinates (-100,-2000,0) to (-100,2000,0) mm, source `two-walls.ifc`
+and `IFCWALL`. Captured browser console errors were empty. The upload/observation
+tool call took 74.6 seconds; automation latency and application work were not
+separated, so this is not an IFC loading-time measurement. The former chooser
+automation limitation did not recur. The test tab was closed, never shown in the
+side panel. Worker artifacts were built and checked for HTTP reachability; this
+does not claim every separate worker operation was exercised.
+
+Live viewer: <http://127.0.0.1:8792/app/?embed=1>. Task server PID 50904 serves
+`C:/Users/bjorn/.codex/worktrees/first-floor-plan-consumers/ocs/dist-prepared`.
+After browser qualification, old task server 18384 was identified by exact command
+and creation time and stopped. The new index, main WASM, worker JS and worker WASM
+all returned HTTP 200 after cleanup. Runtime uses completed files, no compiler or
+watcher. Browser/build/assets evidence is adjacent.
+
+Earlier broad OCS workspace and Suite qualification gates remain OPEN. They are
+distinct from these successful focused tests. See [retention and cleanup](ifc-preparation/retention.md)
+for the cache-cleanup mistake affecting the next broad OCS build. Local commits
+remain for joint review; no push, merge, production switch or Suite build.

@@ -1,0 +1,30 @@
+[
+  {
+    "asset": "index.html",
+    "status": 200,
+    "bytes": [
+      "6030"
+    ]
+  },
+  {
+    "asset": "OpenCADStudio-6780bc6037d6d291_bg.wasm",
+    "status": 200,
+    "bytes": [
+      "431304991"
+    ]
+  },
+  {
+    "asset": "worker_pkg/ocs_web_worker.js",
+    "status": 200,
+    "bytes": [
+      "13354"
+    ]
+  },
+  {
+    "asset": "worker_pkg/ocs_web_worker_bg.wasm",
+    "status": 200,
+    "bytes": [
+      "26417987"
+    ]
+  }
+]
