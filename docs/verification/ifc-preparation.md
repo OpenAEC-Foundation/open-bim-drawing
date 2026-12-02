@@ -1,5 +1,74 @@
 # IFC preparation verification
 
-Implementation in progress. Task0 provenance and original fixtures recorded. Prior current-preview test receipt docs/verification/ocs-preview/adapter-tests.json remains actual evidence for nine fixture/height comparisons; no new run or new-loader pass inferred. Current viewer and OCS source untouched. All new crate/filter/consumer gates remain OPEN.
+Local evaluation, 2 December 2026. No production feature switch, push or merge.
 
-Loader stage: 15 native tests passed (5 private admission/opening tests and 10 public loading tests). Expected missing-loader and admission REDs were observed before completing each stage. Metre/mm equivalence, large placement, crossing-storey fixture metadata, openings, raw-byte digests, invalid/truncated STEP and GlobalId policies covered. Filtering/core/updated-viewer checks still OPEN; current viewer unchanged.
+`bim-drawing-ifc` owns one full IFClite 30 geometry pass. `PreparedPlan` borrows
+buffers and binds selected batches to its private view. The optional OCS route
+owns this prepared model, keeps UI metadata and converts core output to existing
+millimetre CAD lines/XDATA. Both IFC import and XREF pass a source label at load
+time. It identifies one input in this preview, not a universal model registry.
+Every OCS projection obtains a fresh random result identity.
+
+Storey elevation plus offset gives an absolute cut. Object bounds are tested in
+the prepared local metre frame against the closed padded depth range. All batches
+of retained objects survive. Unknown bounds are retained. The complete scene
+still undergoes core request validation before filtered projection: filtering
+cannot conceal numeric or strict identity errors. Participation warnings can
+differ when an object no longer participates. Only post-meshing selection is
+optimized; full tessellation cost and existing edge/visibility policies remain.
+
+## Compatibility evidence
+
+The frozen pre-migration CAD output is
+[ocs-before-loader.json](ifc-preparation/ocs-before-loader.json), SHA256
+`d07900763d83b864a84991dfca501b1ab1d5db53378f3697f563ad6a52503070`.
+The actual pinned OCS checkout `f50150bf4bda58d18b9e7376ae480d23ede67721` produced
+it using this repo's old shared adapter at `50e9b4d`, before replacing its loader.
+The capture utility is retained in `integrations/ocs/capture_before_loader.rs`;
+its temporary consumer module was removed after capture. Nine cases: three
+original fixtures at 0.8, 1.2 and 2.4 m, depth 3 m. Its wrapped execution exited
+successfully with confirmed Job drain. No hand-filled golden output.
+
+The migrated native OCS test compares both `All` and `DepthRange` against all nine
+frozen cases using bidirectional collinear interval coverage, exact line roles
+and STEP source sets, tolerance 0.1 mm. It also checks actual CAD XDATA, missing
+GlobalId fallback, reuse across changed settings and fresh result identifiers.
+The original seven-case OCS/Suite producer baselines remain unchanged.
+
+Reader: 33 passing tests (13 private invariants, 11 loading, five selection,
+four parity). Parity covers nine original views plus nine unit/placement/crossing
+storey views. Real filtering removes triangles; empty selection is checked.
+Comparator fault injection rejects geometry/source/role changes. Actual borrowed
+buffer addresses and an instrumented backend-pass counter verify reuse.
+Core: 44 passing tests, including genuine consumer comparisons and request
+preflight regressions. OCS enabled IFC-plan group: five passed, one explicit
+exporter ignored. Disabled legacy group: three passed, one exporter ignored.
+These are focused groups, not full application CI.
+
+## Deliberate admission changes
+
+SHA256 covers original bytes before BOM/whitespace normalization. Bounded STEP
+admission rejects incomplete/malformed records and duplicate STEP identifiers
+before valid-empty success; it is not complete EXPRESS validation. Reported unit
+refusals, malformed buffers and CSG/product/input failures now fail explicitly.
+Aggregate prepass refusals alone are warnings, not proof of missing products.
+OCS logs preparation warnings and shows them in its command history. A successful
+load concerns supported geometry and does not certify every IFC representation.
+The reader accepts valid empty models; OCS retains its no-lines drawing error.
+
+## Reproduction and remaining gates
+
+Use `scripts/prepare_ocs_projection_preview.py --ocs <own pinned checkout>`.
+It adds optional path dependencies/features. Cargo resolves the reader once;
+reviewed lock changes are two local package entries and two `ocs_io` dependency
+references, reusing existing IFClite/SHA versions. Subsequent checks use `--locked`.
+Default OCS retains its legacy path. Compile through the shared Windows runner.
+The example accepts filename, caller source key, absolute cut and depth and
+compares full and filtered output from one load. Web output stages to
+`dist-prepared/app`, preserving served `dist/app` until replacement is verified.
+
+Final review, updated web build and hidden browser startup verification remain
+OPEN at this checkpoint. Earlier broad OCS workspace and Suite release gates
+also remain OPEN; extraction does not turn interrupted checks into passes.
+Runtime needs only finished dist files. Compiler-cache/worktree retention will
+be recorded separately at delivery.

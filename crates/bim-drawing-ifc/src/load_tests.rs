@@ -86,7 +86,7 @@ fn opening_cutters_survive_output_exclusions() {
         if p.objects[m.object].step_id != 41 {
             continue;
         }
-        for t in m.indices.chunks_exact(3) {
+        for t in m.indices.as_chunks::<3>().0 {
             let c = std::array::from_fn::<_, 3, _>(|j| {
                 std::array::from_fn::<_, 3, _>(|k| {
                     m.positions[t[j] as usize * 3 + k] as f64 + p.anchor[k]

@@ -1,0 +1,14 @@
+{
+  "files": [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/ocs_io/Cargo.toml",
+    "crates/ocs_io/src/ifc_plan/mod.rs",
+    "crates/ocs_io/src/ifc_plan/shared_projection.rs",
+    "crates/ocs_io/src/ifc_plan/prepared_loader.rs",
+    "src/app/commands/ifc_plan.rs",
+    "crates/ocs_io/src/io/xref/ifc_slice.rs",
+    "tests/fixtures/ifc-xref/shared-before-loader.json"
+  ],
+  "repeat_bytes_and_mtimes_unchanged": true
+}

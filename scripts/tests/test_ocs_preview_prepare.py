@@ -24,6 +24,37 @@ dependencies = [
 '''
 
 class PreviewLockTests(unittest.TestCase):
+    def test_reader_manifest_is_optional_and_idempotent(self):
+        original='[features]\ntest-hooks = []\n[dependencies]\n'
+        result=preview.reader_manifest(original,Path('C:/drawing'))
+        parsed=tomllib.loads(result)
+        self.assertIn('dep:bim-drawing-ifc',parsed['features']['shared-projection'])
+        self.assertTrue(parsed['dependencies']['bim-drawing-ifc']['optional'])
+        self.assertEqual(parsed['dependencies']['bim-drawing-ifc']['path'],'C:/drawing/crates/bim-drawing-ifc')
+        self.assertEqual(preview.reader_manifest(result,Path('C:/drawing')),result)
+
+    def test_existing_reader_lock_graph_is_preserved(self):
+        existing=preview.preview_lockfile(PRISTINE)+'''\n[[package]]
+name = "bim-drawing-ifc"
+version = "0.1.0"
+dependencies = ["bim-drawing", "ifc-lite-core", "sha2 0.11.1"]
+'''
+        self.assertEqual(preview.preview_lockfile(existing),existing)
+
+    def test_changed_checkout_updates_both_paths(self):
+        original='[features]\ntest-hooks = []\n[dependencies]\n'
+        first=preview.reader_manifest(original,Path('C:/old'))
+        changed=tomllib.loads(preview.reader_manifest(first,Path('C:/new')))
+        for name in ['bim-drawing','bim-drawing-ifc']:
+            self.assertEqual(changed['dependencies'][name]['path'],f'C:/new/crates/{name}')
+
+    def test_source_descriptor_is_provided_at_both_load_sites(self):
+        for label in ['&path', '&path.to_string_lossy()']:
+            original='ifc_plan::load_model(&bytes)'
+            result=preview.source_load_site(original,label)
+            self.assertIn('load_model_for_source(&bytes, '+label+')',result)
+            self.assertEqual(preview.source_load_site(result,label),result)
+
     def test_pristine_lock_gets_package_and_dependency(self):
         value=tomllib.loads(preview.preview_lockfile(PRISTINE))
         packages={p["name"]:p for p in value["package"]}

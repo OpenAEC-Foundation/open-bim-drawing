@@ -6,8 +6,8 @@ use ifc_lite_processing::{process, ProcessingRequest};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet};
 pub(crate) fn validate_buffers(positions: &[f32], indices: &[u32]) -> Result<(), IfcLoadError> {
-    if positions.len() % 3 != 0
-        || indices.len() % 3 != 0
+    if !positions.len().is_multiple_of(3)
+        || !indices.len().is_multiple_of(3)
         || positions.iter().any(|v| !v.is_finite())
         || indices.iter().any(|i| *i as usize >= positions.len() / 3)
     {
@@ -106,7 +106,7 @@ pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport,
             min_metres: [f64::INFINITY; 3],
             max_metres: [f64::NEG_INFINITY; 3],
         };
-        for point in mesh.positions.chunks_exact(3) {
+        for point in mesh.positions.as_chunks::<3>().0 {
             let p = world(std::array::from_fn(|k| point[k] as f64 + mesh.origin[k]));
             for k in 0..3 {
                 let v = (p[k] - anchor[k]) as f32;

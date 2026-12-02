@@ -122,7 +122,10 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
         let expression = expression.trim();
         let (kind, _) = expression.split_once('(').ok_or_else(fail)?;
         if kind.trim().is_empty()
-            || !kind.trim().bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+            || !kind
+                .trim()
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
             || !expression.ends_with(')')
         {
             return Err(fail());

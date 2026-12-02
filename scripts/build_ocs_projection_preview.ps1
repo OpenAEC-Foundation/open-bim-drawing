@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$OcsRoot,
-    [Parameter(Mandatory=$true)][string]$ToolRoot
+    [Parameter(Mandatory=$true)][string]$ToolRoot,
+    [string]$Dist = 'dist-prepared/app'
 )
 $ErrorActionPreference = 'Stop'
 # Invoke this finite script THROUGH the shared build runner. No watcher/server.
@@ -12,7 +13,7 @@ if (!(Test-Path -LiteralPath $trunk) -or !(Test-Path -LiteralPath (Join-Path $bi
 $env:PATH = (Split-Path $trunk) + ';' + $bindgen + ';C:\Program Files\Git\usr\bin;' + $env:PATH
 Push-Location -LiteralPath $OcsRoot
 try {
-    & $trunk build --locked --features shared-projection
+    & $trunk build --locked --features shared-projection --dist $Dist
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Pop-Location

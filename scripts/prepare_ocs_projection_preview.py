@@ -7,6 +7,45 @@ import tomllib
 
 PIN = "f50150bf4bda58d18b9e7376ae480d23ede67721"
 
+def reader_manifest(s, core):
+    if 'shared-projection = ' not in s:
+        s=s.replace('test-hooks = []','test-hooks = []\nshared-projection = ["dep:bim-drawing", "dep:bim-drawing-ifc"]')
+    else:
+        s=s.replace('shared-projection = ["dep:bim-drawing"]', 'shared-projection = ["dep:bim-drawing", "dep:bim-drawing-ifc"]')
+    for name in ['bim-drawing','bim-drawing-ifc']:
+        dependency=f'{name} = {{ path = "{(core/"crates"/name).as_posix()}", optional = true }}'
+        if name+' = ' not in s:
+            s=s.replace('[dependencies]','[dependencies]\n'+dependency,1)
+        else:
+            s=re.sub(r'^'+re.escape(name)+r' = .*$',lambda _:dependency,s,flags=re.M)
+    return s
+
+def source_load_site(s, label):
+    return s.replace('ifc_plan::load_model(&bytes)',f'ifc_plan::load_model_for_source(&bytes, {label})')
+
+def reader_module(s):
+    if 'mod prepared_loader;' in s: return s
+    s=s.replace('    meshes: Vec<Mesh>,','    #[cfg(not(feature = "shared-projection"))]\n    meshes: Vec<Mesh>,\n    #[cfg(feature = "shared-projection")]\n    prepared: bim_drawing_ifc::PreparedIfc,\n    #[cfg(feature = "shared-projection")]\n    pub preparation_warnings: Vec<String>,',1)
+    for target in ['use ifc_lite_core::','use ifc_lite_geometry::','use ifc_lite_processing::','use sha2::','fn global_id(','fn read_project_and_storeys(','pub fn load_model(']:
+        s=s.replace(target,'#[cfg(not(feature = "shared-projection"))]\n'+target,1)
+    # Keep the original synthetic mesh constructor only on its legacy route.
+    s=s.replace('    #[test]\n    fn coincident_geometry_retains_both_ifc_sources()', '    #[cfg(not(feature = "shared-projection"))]\n    #[test]\n    fn coincident_geometry_retains_both_ifc_sources()')
+    s += '''
+#[cfg(feature = "shared-projection")]
+mod prepared_loader;
+#[cfg(feature = "shared-projection")]
+pub fn load_model(bytes: &[u8]) -> Result<PlanModel, String> {
+    load_model_for_source(bytes, "ocs-preview-input")
+}
+pub fn load_model_for_source(bytes: &[u8], source: &str) -> Result<PlanModel, String> {
+    #[cfg(feature = "shared-projection")]
+    { prepared_loader::load(bytes, source) }
+    #[cfg(not(feature = "shared-projection"))]
+    { let _ = source; load_model(bytes) }
+}
+'''
+    return s
+
 def preview_lockfile(text):
     """Add only the dependency-free local package and the ocs_io dependency."""
     packages=tomllib.loads(text)["package"]
@@ -54,22 +93,32 @@ def main():
         old='let geometry = drawing_lines(plan_at(&model.meshes, low, high), model.anchor)?;'
         assert old in s
         return s.replace(old,'#[cfg(not(feature = "shared-projection"))]\n    '+old+'\n    #[cfg(feature = "shared-projection")]\n    let geometry = shared_projection::drawing_lines(model, file, cut_elevation, depth)?;')
-    def io_manifest(s):
-        if 'bim-drawing = ' in s: return s
-        s=s.replace('test-hooks = []','test-hooks = []\nshared-projection = ["dep:bim-drawing"]')
-        dependency=f'bim-drawing = {{ path = "{(core/"crates/bim-drawing").as_posix()}", optional = true }}'
-        return s.replace('[dependencies]','[dependencies]\n'+dependency,1)
     def root_manifest(s):
         if 'shared-projection = ' in s:return s
         return s.replace('[features]','[features]\nshared-projection = ["ocs_io/shared-projection"]',1)
-    update('crates/ocs_io/src/ifc_plan/mod.rs',module)
-    update('crates/ocs_io/Cargo.toml',io_manifest)
+    update('crates/ocs_io/src/ifc_plan/mod.rs',lambda s: reader_module(module(s)))
+    update('crates/ocs_io/Cargo.toml',lambda s: reader_manifest(s,core))
+    update('src/app/commands/ifc_plan.rs',lambda s: source_load_site(s,'&path'))
+    update('src/app/commands/ifc_plan.rs',lambda s: s.replace('Ok(model) => state.set_model(model),', '''Ok(model) => {
+                        #[cfg(feature = "shared-projection")]
+                        for warning in &model.preparation_warnings {
+                            self.command_line.push_output(&format!("IFC preparation: {warning}"));
+                        }
+                        state.set_model(model);
+                    },'''))
+    update('crates/ocs_io/src/io/xref/ifc_slice.rs',lambda s: source_load_site(s,'&path.to_string_lossy()'))
     update('Cargo.toml',root_manifest)
     update('Cargo.lock',preview_lockfile)
-    destination=repo/'crates/ocs_io/src/ifc_plan/shared_projection.rs'
-    adapter=(core/'integrations/ocs/shared_projection.rs').read_bytes()
-    if not destination.exists() or destination.read_bytes()!=adapter:
-        destination.write_bytes(adapter)
+    for name in ['shared_projection.rs','prepared_loader.rs']:
+        destination=repo/'crates/ocs_io/src/ifc_plan'/name
+        adapter=(core/'integrations/ocs'/name).read_bytes()
+        if not destination.exists() or destination.read_bytes()!=adapter:
+            destination.write_bytes(adapter)
+    baseline=repo/'tests/fixtures/ifc-xref/shared-before-loader.json'
+    captured=(core/'docs/verification/ifc-preparation/ocs-before-loader.json').read_bytes()
+    if not baseline.exists() or baseline.read_bytes()!=captured:
+        baseline.write_bytes(captured)
+    print('Reader dependency graph must be resolved once by Cargo; later checks use --locked.')
     print(f'Prepared opt-in OCS projection preview at {repo}')
 
 if __name__=='__main__':main()

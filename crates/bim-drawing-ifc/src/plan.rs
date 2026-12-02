@@ -193,6 +193,96 @@ struct Scene<'a> {
     locals: &'a [String],
 }
 
+impl ProjectionScene for Scene<'_> {
+    fn revision(&self) -> &str {
+        &self.model.revision
+    }
+    fn frame(&self) -> SceneFrameRef<'_> {
+        let id = &self.model.source.coordinate_system;
+        SceneFrameRef {
+            coordinate_system: PersistentIdRef {
+                scheme: &id.scheme,
+                value: &id.value,
+            },
+            origin_metres: self.model.anchor,
+        }
+    }
+    fn source_count(&self) -> usize {
+        1
+    }
+    fn source(&self, h: SourceHandle) -> Option<SourceRef<'_>> {
+        let id = &self.model.source.identity;
+        (h.0 == 0).then_some(SourceRef {
+            identity: PersistentIdRef {
+                scheme: &id.scheme,
+                value: &id.value,
+            },
+            revision: &self.model.revision,
+        })
+    }
+    fn object_count(&self) -> usize {
+        self.model.objects.len()
+    }
+    fn object(&self, h: ObjectHandle) -> Option<ObjectRef<'_>> {
+        let o = self.model.objects.get(h.0)?;
+        Some(ObjectRef {
+            source: SourceHandle(0),
+            identity: match &o.global_id {
+                Some(g) => IdentityRef::Persistent(PersistentIdRef {
+                    scheme: "ifc.globalid",
+                    value: g,
+                }),
+                None => IdentityRef::SnapshotLocal(&self.locals[h.0]),
+            },
+        })
+    }
+    fn material_count(&self) -> usize {
+        0
+    }
+    fn material(&self, _: MaterialHandle) -> Option<MaterialRef<'_>> {
+        None
+    }
+    fn mesh_count(&self) -> usize {
+        self.meshes.len()
+    }
+    fn mesh(&self, h: MeshHandle) -> Option<MeshRef<'_>> {
+        let m = self.model.meshes.get(*self.meshes.get(h.0)?)?;
+        Some(MeshRef {
+            positions: PositionBuffer::F32(&m.positions),
+            indices: &m.indices,
+        })
+    }
+    fn batch_count(&self) -> usize {
+        self.meshes.len()
+    }
+    fn batch(&self, h: BatchHandle) -> Option<BatchRef<'_>> {
+        let m = self.model.meshes.get(*self.meshes.get(h.0)?)?;
+        Some(BatchRef {
+            mesh: MeshHandle(h.0),
+            triangles: 0..m.indices.len() / 3,
+            object: ObjectHandle(m.object),
+            part: None,
+            material: None,
+            placement: Placement {
+                metres_per_unit: 1.,
+                linear: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                translation_metres: [0.; 3],
+            },
+            participation: Participation {
+                cut: true,
+                project: true,
+                occlude: true,
+            },
+            presentation: PresentationRef {
+                tone: Tone::Normal,
+                cut_style: None,
+                projected_style: None,
+            },
+            seam_group: None,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,7 +335,7 @@ mod tests {
         });
         for mesh in &mut m.meshes {
             if mesh.object == 0 {
-                for p in mesh.positions.chunks_exact_mut(3) {
+                for p in mesh.positions.as_chunks_mut::<3>().0 {
                     p[2] += 200.;
                 }
             }
@@ -394,94 +484,5 @@ mod tests {
         let result = run(&m.prepare_plan(&r).unwrap(), &options()).unwrap();
         assert!(result.view.segments.is_empty());
         assert_eq!(result.view.completion, Completion::Complete);
-    }
-}
-impl ProjectionScene for Scene<'_> {
-    fn revision(&self) -> &str {
-        &self.model.revision
-    }
-    fn frame(&self) -> SceneFrameRef<'_> {
-        let id = &self.model.source.coordinate_system;
-        SceneFrameRef {
-            coordinate_system: PersistentIdRef {
-                scheme: &id.scheme,
-                value: &id.value,
-            },
-            origin_metres: self.model.anchor,
-        }
-    }
-    fn source_count(&self) -> usize {
-        1
-    }
-    fn source(&self, h: SourceHandle) -> Option<SourceRef<'_>> {
-        let id = &self.model.source.identity;
-        (h.0 == 0).then_some(SourceRef {
-            identity: PersistentIdRef {
-                scheme: &id.scheme,
-                value: &id.value,
-            },
-            revision: &self.model.revision,
-        })
-    }
-    fn object_count(&self) -> usize {
-        self.model.objects.len()
-    }
-    fn object(&self, h: ObjectHandle) -> Option<ObjectRef<'_>> {
-        let o = self.model.objects.get(h.0)?;
-        Some(ObjectRef {
-            source: SourceHandle(0),
-            identity: match &o.global_id {
-                Some(g) => IdentityRef::Persistent(PersistentIdRef {
-                    scheme: "ifc.globalid",
-                    value: g,
-                }),
-                None => IdentityRef::SnapshotLocal(&self.locals[h.0]),
-            },
-        })
-    }
-    fn material_count(&self) -> usize {
-        0
-    }
-    fn material(&self, _: MaterialHandle) -> Option<MaterialRef<'_>> {
-        None
-    }
-    fn mesh_count(&self) -> usize {
-        self.meshes.len()
-    }
-    fn mesh(&self, h: MeshHandle) -> Option<MeshRef<'_>> {
-        let m = self.model.meshes.get(*self.meshes.get(h.0)?)?;
-        Some(MeshRef {
-            positions: PositionBuffer::F32(&m.positions),
-            indices: &m.indices,
-        })
-    }
-    fn batch_count(&self) -> usize {
-        self.meshes.len()
-    }
-    fn batch(&self, h: BatchHandle) -> Option<BatchRef<'_>> {
-        let m = self.model.meshes.get(*self.meshes.get(h.0)?)?;
-        Some(BatchRef {
-            mesh: MeshHandle(h.0),
-            triangles: 0..m.indices.len() / 3,
-            object: ObjectHandle(m.object),
-            part: None,
-            material: None,
-            placement: Placement {
-                metres_per_unit: 1.,
-                linear: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
-                translation_metres: [0.; 3],
-            },
-            participation: Participation {
-                cut: true,
-                project: true,
-                occlude: true,
-            },
-            presentation: PresentationRef {
-                tone: Tone::Normal,
-                cut_style: None,
-                projected_style: None,
-            },
-            seam_group: None,
-        })
     }
 }

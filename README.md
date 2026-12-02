@@ -12,6 +12,22 @@ also be useful to other BIM, CAD, and publishing tools.
 > Frozen comparisons with the original consumers remain a completion gate.
 > Production consumer integrations are subsequent work.
 
+The optional `bim-drawing-ifc` crate loads STEP IFC through IFClite 30 once and
+owns reusable geometry. A prepared plan borrows that geometry and selects whole
+objects intersecting the cut/depth range. Storeys resolve the cut height;
+containment does not exclude crossing-storey objects. Initial tessellation still
+processes the complete file.
+
+```text
+cargo run -p bim-drawing-ifc --locked --example prepare_ifc -- model.ifc source-key 1.2 3.0
+```
+
+Arguments: filename, caller-owned source key, absolute cut elevation in metres,
+viewing depth in metres. The example compares full and filtered projection from
+one load. Use your local build coordinator where required. The core remains
+independently testable with `cargo test -p bim-drawing --locked`; daily core
+changes need no application build. See [IFC verification](docs/verification/ifc-preparation.md).
+
 ## Motivation
 
 Open BIM Suite already generates floor plans, sections, and elevations from
