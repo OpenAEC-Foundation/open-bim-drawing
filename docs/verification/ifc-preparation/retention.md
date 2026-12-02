@@ -65,3 +65,4 @@ Do not treat Cargo's `--target` clean option as a guaranteed filesystem-subtree
 boundary in future cleanup. Use exact verified artifact paths when preserving
 host caches is required. The cleanup chain is completed, not a future scheduled
 operation. Its receipts and scope records are retained with this report.
+`implementation-progress.txt` and `performed-cleanup-script.txt` preserve the complete historical plan ledger and exact performed cleanup script as inert evidence. The script documents the Cargo cleanup mistake; it is not a reusable maintenance recommendation. These two files were the entire temporary plan workspace; the approved design and plan remain separately versioned under docs/superpowers.
