@@ -4,7 +4,7 @@ use crate::{
 };
 use ifc_lite_processing::{process, ProcessingRequest};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 pub(crate) fn validate_buffers(positions: &[f32], indices: &[u32]) -> Result<(), IfcLoadError> {
     if !positions.len().is_multiple_of(3)
         || !indices.len().is_multiple_of(3)
@@ -168,7 +168,18 @@ pub fn load_ifc_with_policy(
         .and_then(|m| m.get(14))
         .copied()
         .unwrap_or(0.);
-    let (project, storeys) = crate::storeys::read_project_and_storeys(content, scale, building_z);
+    let (project, storeys, ambiguous_global_ids) =
+        crate::storeys::read_project_and_storeys(content, scale, building_z);
+    if !ambiguous_global_ids.is_empty() {
+        if policies.object_identity == IfcIdentityPolicy::RejectAmbiguous {
+            return Err(error("ifc.invalid_source", "Duplicate GlobalId"));
+        }
+        diagnostics.push(IfcDiagnostic {
+            code: "ifc.ambiguous_identity",
+            message: format!("{} duplicate GlobalIds in the source; affected drawable objects use snapshot-local projection identities", ambiguous_global_ids.len()),
+            object_step_id: None,
+        });
+    }
     let mut objects = BTreeMap::<u32, IfcObjectMetadata>::new();
     let mut converted = vec![];
     let mut decoder = ifc_lite_core::EntityDecoder::new(content);
@@ -235,21 +246,6 @@ pub fn load_ifc_with_policy(
         }
         converted.push((mesh.express_id, positions, mesh.indices));
     }
-    let mut seen = HashSet::new();
-    for o in objects.values() {
-        if let Some(g) = &o.global_id {
-            if !seen.insert(g) {
-                if policies.object_identity == IfcIdentityPolicy::RejectAmbiguous {
-                    return Err(error("ifc.invalid_source", "Duplicate GlobalId"));
-                }
-                diagnostics.push(IfcDiagnostic {
-                    code: "ifc.ambiguous_identity",
-                    message: format!("Duplicate GlobalId {g}; affected objects use snapshot-local projection identities"),
-                    object_step_id: Some(o.step_id),
-                });
-            }
-        }
-    }
     let object_handles: BTreeMap<_, _> =
         objects.keys().enumerate().map(|(i, id)| (*id, i)).collect();
     let meshes = converted
@@ -274,6 +270,7 @@ pub fn load_ifc_with_policy(
             project,
             source: source.clone(),
             csg_failure_policy: policy,
+            ambiguous_global_ids,
         },
         diagnostics,
     })

@@ -52,6 +52,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     let mut tables = source::build_tables(s);
     let mut cut_sources = Vec::new();
     let mut edge_sources = Vec::new();
+    let mut ranges = Vec::with_capacity(s.batch_count());
     for i in 0..s.batch_count() {
         let b = s.batch(BatchHandle(i)).unwrap();
         let m = s.mesh(b.mesh).unwrap();
@@ -71,6 +72,9 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
         {
             return Err(unsupported());
         }
+        if !b.triangles.is_empty() {
+            ranges.push((b.mesh.0, b.object.0, b.triangles.start, b.triangles.end));
+        }
         // Labels do not participate in geometry hashing. Batch labels retain the
         // exact mesh order while allowing multiple batches belonging to one object.
         meshes.push(Mesh {
@@ -80,6 +84,17 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
         });
         cut_sources.push(tables.attribution(&b, DerivationKind::CutIntersection));
         edge_sources.push(tables.attribution(&b, DerivationKind::LegacyFeatureEdge));
+    }
+    ranges.sort_unstable();
+    if ranges
+        .windows(2)
+        .any(|w| w[0].0 == w[1].0 && w[0].1 == w[1].1 && w[0].3 > w[1].2)
+    {
+        return Err(failure(
+            r,
+            "legacy.overlapping_batches",
+            "OCS v1 cannot count a repeated triangle of the same mesh occurrence twice",
+        ));
     }
     let mut visibility = VisibilityEvaluation::NotNeeded;
     let [cut, projected] = kernel::plan_at(&meshes, low, high, &mut visibility);

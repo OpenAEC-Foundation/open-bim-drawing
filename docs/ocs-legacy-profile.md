@@ -17,11 +17,15 @@ is implemented.
 The legacy profile accepts only downward views with zero view-plane offset,
 evaluated f32 metre buffers, identity placements, full batch participation,
 normal presentation, no part/material/seam overrides and the original fixed
-20-degree/2048-pixel settings. Other requests fail explicitly. IFC callers must
+20-degree/2048-pixel settings. Repeated overlapping triangle ranges of the same
+mesh occurrence are rejected; separately supplied coincident meshes retain
+the original behavior. Other requests fail explicitly. IFC callers must
 prepare `GeometrySelection::All`: the original global adjacency and raster grid
 can change even when removed geometry lies outside the visible depth.
 
-Strict IFC loading still rejects duplicate GlobalIds. An explicit
+Strict IFC loading still rejects duplicate GlobalIds. Classification scans
+source-schema IfcRoot instances before geometry exclusion, including products
+without representations, without retaining their decoded records. An explicit
 `IfcLoadPolicy` can retain them with a diagnostic. Both affected objects then
 receive distinct snapshot-local projection identities; original IFC metadata
 remains available to the CAD adapter. This does not confer persistent identity.

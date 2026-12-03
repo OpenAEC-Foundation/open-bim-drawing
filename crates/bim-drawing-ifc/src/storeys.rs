@@ -17,12 +17,37 @@ pub(crate) fn read_project_and_storeys(
     content: &[u8],
     scale: f64,
     building_z: f64,
-) -> (Option<String>, Vec<IfcStorey>) {
+) -> (
+    Option<String>,
+    Vec<IfcStorey>,
+    std::collections::BTreeSet<String>,
+) {
     let mut scanner = EntityScanner::new(content);
     let mut decoder = EntityDecoder::new(content);
     let mut storeys = Vec::new();
     let mut projects = Vec::new();
+    let schema = ifc_lite_core::parser::header::first_declared_schema(
+        content,
+        ifc_lite_core::SchemaVersion::from_file_schema,
+    );
+    let mut seen_ids = std::collections::HashSet::new();
+    let mut ambiguous_ids = std::collections::BTreeSet::new();
     while let Some((id, keyword, start, end)) = scanner.next_entity() {
+        // Identity is a property of the source, not its drawable mesh subset.
+        // Include representation-free products, excluded openings, and all other
+        // IfcRoot instances using the source schema's actual inheritance graph.
+        if schema.is_some_and(|s| s.is_subtype_of(keyword, "IFCROOT")) {
+            if let Some(guid) = decoder
+                // Do not retain decoded model records just to classify IDs.
+                .decode_at_uncached(start, end)
+                .ok()
+                .and_then(|e| e.get_string(0).and_then(global_id))
+            {
+                if !seen_ids.insert(guid.clone()) {
+                    ambiguous_ids.insert(guid);
+                }
+            }
+        }
         if keyword.eq_ignore_ascii_case("IFCPROJECT") {
             projects.push(
                 decoder
@@ -74,5 +99,5 @@ pub(crate) fn read_project_and_storeys(
     } else {
         None
     };
-    (project, storeys)
+    (project, storeys, ambiguous_ids)
 }

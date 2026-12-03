@@ -75,6 +75,7 @@ pub struct PreparedIfc {
     pub(crate) project: Option<String>,
     pub(crate) source: IfcSourceDescriptor,
     pub(crate) csg_failure_policy: IfcCsgFailurePolicy,
+    pub(crate) ambiguous_global_ids: std::collections::BTreeSet<String>,
 }
 #[derive(Debug)]
 pub(crate) struct IfcMesh {
@@ -83,6 +84,11 @@ pub(crate) struct IfcMesh {
     pub indices: Vec<u32>,
 }
 impl PreparedIfc {
+    /// GlobalIds duplicated anywhere among source IfcRoot instances, including
+    /// products without a representation. These are never persistent object IDs.
+    pub fn ambiguous_global_ids(&self) -> impl Iterator<Item = &str> {
+        self.ambiguous_global_ids.iter().map(String::as_str)
+    }
     pub fn storeys(&self) -> &[IfcStorey] {
         &self.storeys
     }

@@ -123,7 +123,11 @@ impl PreparedIfc {
             persistent: self
                 .objects
                 .iter()
-                .map(|o| o.global_id.as_deref().is_some_and(|id| counts[id] == 1))
+                .map(|o| {
+                    o.global_id.as_deref().is_some_and(|id| {
+                        counts[id] == 1 && !self.ambiguous_global_ids.contains(id)
+                    })
+                })
                 .collect(),
             locals: self
                 .objects

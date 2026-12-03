@@ -6,6 +6,27 @@ use support::FixtureScene;
 type Key = [[i64; 2]; 2];
 type Lines = BTreeMap<Key, (u8, BTreeSet<String>)>;
 #[test]
+fn legacy_rejects_repeated_ranges_of_one_mesh_occurrence() {
+    let mut scene = FixtureScene::case("flat_quad");
+    scene.batches.push(support::Batch {
+        mesh: 0,
+        range: 0..1,
+        object: 0,
+        material: None,
+        placement: support::placement(),
+        flags: Participation {
+            cut: true,
+            project: true,
+            occlude: true,
+        },
+        style: None,
+        seam: None,
+    });
+    let failure = project_with_profile(scene.request("repeated"), ProjectionProfile::OcsLegacyV1)
+        .unwrap_err();
+    assert_eq!(failure.diagnostics[0].code, "legacy.overlapping_batches");
+}
+#[test]
 fn exact_cut_precedence_does_not_invent_cut_provenance_for_projected_sources() {
     let scene = FixtureScene::case("overlap");
     let report = project_with_profile(
