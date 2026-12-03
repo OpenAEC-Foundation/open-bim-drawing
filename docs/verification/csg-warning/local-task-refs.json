@@ -1,0 +1,33 @@
+{
+  "drawing_local": [
+    "worktree C:/Users/bjorn/Documents/OpenAEC/Open BIM Drawing",
+    "HEAD 857202a2a0cf1dcfd55d44134ce5d52614de6db8",
+    "branch refs/heads/docs/projection-input-design",
+    "",
+    "worktree C:/Users/bjorn/Documents/OpenAEC/Open BIM Drawing/.worktrees/first-floor-plan",
+    "HEAD 78b22db5626d0a6518189506cc5cd3594e1fe3a1",
+    "branch refs/heads/codex/ocs-projection-preview",
+    "",
+    "* codex/ocs-projection-preview 78b22db chore: use project-local worktrees and record IFC diagnosis",
+    "+ docs/projection-input-design 857202a (C:/Users/bjorn/Documents/OpenAEC/Open BIM Drawing) docs: keep task source in project-local worktrees",
+    "  feat/first-floor-plan        fba669c fix: harden projection geometry and reference integrity",
+    "  main                         607cf44 [origin/main] Clarify IFCX input routes and CAD materialization choices"
+  ],
+  "ocs_local": [
+    "worktree C:/Users/bjorn/Documents/OpenAEC/Open BIM Drawing/.worktrees/first-floor-plan-consumers/ocs",
+    "HEAD f50150bf4bda58d18b9e7376ae480d23ede67721",
+    "branch refs/heads/codex/shared-projection-preview",
+    "",
+    "  codex/shared-floor-plan-reference f50150bf4 feat(render): enable usvg text and fontdb_snapshot on wasm32",
+    "* codex/shared-projection-preview   f50150bf4 feat(render): enable usvg text and fontdb_snapshot on wasm32",
+    "  main                              7d7c1bda5 [origin/main] Commands guarded over several lines register too"
+  ],
+  "suite_local": [
+    "worktree C:/Users/bjorn/Documents/OpenAEC/Open BIM Drawing/.worktrees/first-floor-plan-consumers/suite",
+    "HEAD 50bae3d24f4df55fe47ed739ac4cf4d2c826fa96",
+    "branch refs/heads/codex/shared-floor-plan-reference",
+    "",
+    "* codex/shared-floor-plan-reference 50bae3d Merge pull request #457 from OpenAEC-Foundation/claude/version-2026.49.1",
+    "  main                              50bae3d [origin/main] Merge pull request #457 from OpenAEC-Foundation/claude/version-2026.49.1"
+  ]
+}

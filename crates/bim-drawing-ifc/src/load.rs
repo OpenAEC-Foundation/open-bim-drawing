@@ -18,9 +18,17 @@ pub(crate) fn validate_buffers(positions: &[f32], indices: &[u32]) -> Result<(),
     }
     Ok(())
 }
+#[cfg(test)]
 pub(crate) fn validate_backend(
     unit_refusal: Option<u32>,
     stats: &ifc_lite_processing::ProcessingStats,
+) -> Result<(), IfcLoadError> {
+    validate_backend_with_csg_policy(unit_refusal, stats, IfcCsgFailurePolicy::Reject)
+}
+pub(crate) fn validate_backend_with_csg_policy(
+    unit_refusal: Option<u32>,
+    stats: &ifc_lite_processing::ProcessingStats,
+    policy: IfcCsgFailurePolicy,
 ) -> Result<(), IfcLoadError> {
     if unit_refusal.is_some() {
         return Err(error(
@@ -28,9 +36,9 @@ pub(crate) fn validate_backend(
             format!("Backend refused length unit {unit_refusal:?}; {stats:?}"),
         ));
     }
-    if stats.total_csg_failures > 0
-        || stats.products_with_failures > 0
-        || stats.refused_input_elements > 0
+    if stats.refused_input_elements > 0
+        || (policy == IfcCsgFailurePolicy::Reject
+            && (stats.total_csg_failures > 0 || stats.products_with_failures > 0))
     {
         return Err(error(
             "ifc.geometry_failed",
@@ -54,9 +62,15 @@ pub(crate) fn backend_diagnostics(
             object_step_id: None,
         });
     }
-    if stats.degenerate_triangles_dropped > 0 || stats.geometry_diagnostics.is_some() {
+    let geometry_loss = stats.degenerate_triangles_dropped > 0
+        || stats.geometry_diagnostics.as_ref().is_some_and(|d| {
+            d.total_unsupported_items > 0
+                || d.total_budget_refusals > 0
+                || d.oversized_ref_drops > 0
+        });
+    if geometry_loss || stats.geometry_diagnostics.is_some() {
         warnings.push(IfcDiagnostic {
-            code: if stats.degenerate_triangles_dropped > 0 {
+            code: if geometry_loss {
                 "ifc.geometry_loss"
             } else {
                 "ifc.geometry_diagnostics"
@@ -68,7 +82,18 @@ pub(crate) fn backend_diagnostics(
     warnings
 }
 
+/// Load with strict rejection of reported CSG failures.
 pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_with_csg_policy(bytes, options, IfcCsgFailurePolicy::Reject)
+}
+/// Explicitly retain backend-returned geometry after reported CSG failures.
+/// Warn does not repair geometry; callers must surface the returned diagnostics.
+/// Invalid STEP, units, refused inputs and malformed buffers remain errors.
+pub fn load_ifc_with_csg_policy(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policy: IfcCsgFailurePolicy,
+) -> Result<IfcLoadReport, IfcLoadError> {
     let source = &options.source;
     if [&source.identity, &source.coordinate_system]
         .iter()
@@ -85,8 +110,32 @@ pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport,
         .map_err(|e| error("ifc.geometry_failed", e.to_string()))?;
     #[cfg(target_arch = "wasm32")]
     let result = process(content, &request, &mut ());
-    validate_backend(result.metadata.length_unit_refused, &result.stats)?;
-    let diagnostics = backend_diagnostics(&result.stats);
+    validate_backend_with_csg_policy(result.metadata.length_unit_refused, &result.stats, policy)?;
+    let mut diagnostics = backend_diagnostics(&result.stats);
+    if policy == IfcCsgFailurePolicy::Warn
+        && (result.stats.total_csg_failures > 0 || result.stats.products_with_failures > 0)
+    {
+        diagnostics.push(IfcDiagnostic {
+            code: "ifc.csg_fallback",
+            message: format!("IFClite reported {} CSG failures affecting {} products. Returned geometry was retained and may be inaccurate.", result.stats.total_csg_failures, result.stats.products_with_failures),
+            object_step_id: None,
+        });
+        if let Some(details) = &result.stats.geometry_diagnostics {
+            for host in details.worst_hosts.iter().filter(|h| h.csg_failures > 0) {
+                diagnostics.push(IfcDiagnostic {
+                    code: "ifc.csg_object",
+                    message: format!(
+                        "{} #{}: {} CSG failures ({}). Check openings and boundaries.",
+                        host.ifc_type,
+                        host.product_id,
+                        host.csg_failures,
+                        host.first_failure_label.as_deref().unwrap_or("unspecified")
+                    ),
+                    object_step_id: Some(host.product_id),
+                });
+            }
+        }
+    }
     let anchor = result.frame.to_world([0.; 3]);
     let world = result.frame.world_mapper();
     if anchor.iter().any(|p| !p.is_finite()) {
@@ -200,6 +249,7 @@ pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport,
             revision,
             project,
             source: source.clone(),
+            csg_failure_policy: policy,
         },
         diagnostics,
     })

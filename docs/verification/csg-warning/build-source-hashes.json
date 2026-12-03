@@ -1,0 +1,46 @@
+[
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\crates\\bim-drawing-ifc\\src\\lib.rs",
+    "Hash": "113FE5BAE8B974EC6C6D6986C37FD1033A70645E2AE412308DB4A539908181EE"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\crates\\bim-drawing-ifc\\src\\load.rs",
+    "Hash": "B31E3955FEAD7F2A6AC976D197F2D2B4B79BE086DE056D25E3AA215D57408ABA"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\crates\\bim-drawing-ifc\\src\\plan.rs",
+    "Hash": "DF78D69F8BC2089CEC88264101A34E6247C0EC10FAF4346B78EFE45C4705A62F"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\integrations\\ocs\\prepared_loader.rs",
+    "Hash": "7A8ECB3930A55B04496AB62E45DCA9B080A8ED22014C0CA01FB6DFE120E3D176"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\integrations\\ocs\\shared_projection.rs",
+    "Hash": "3944BABFD24628ADACF535B7A0E034F37F2C8CBC2CE5C14ADF4A25F60ABD00E7"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs\\src\\app\\commands\\ifc_plan.rs",
+    "Hash": "B6212A3173EC9DBAC0598D58AA600BD994906037391918A6420706C6FA31BABC"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs\\crates\\ocs_ui\\src\\ui\\window\\ifc_plan.rs",
+    "Hash": "F188C67FD7D1560189A72AC8DEE97B3EF13A212B19F284468BF1A56F97320494"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs\\crates\\ocs_io\\src\\ifc_plan\\prepared_loader.rs",
+    "Hash": "7A8ECB3930A55B04496AB62E45DCA9B080A8ED22014C0CA01FB6DFE120E3D176"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs\\crates\\ocs_io\\src\\ifc_plan\\shared_projection.rs",
+    "Hash": "3944BABFD24628ADACF535B7A0E034F37F2C8CBC2CE5C14ADF4A25F60ABD00E7"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs\\Cargo.lock",
+    "Hash": "6663EF319446F9B51CA683FA0FF65F0F497D2103DE26443FF8F02DC7EEA84982"
+  },
+  {
+    "Path": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs\\Cargo.toml",
+    "Hash": "A688CED33178E78A892654CA9DE1E81ACE7C70081949DC074F5302C9F3D01C5F"
+  }
+]

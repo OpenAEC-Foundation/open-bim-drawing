@@ -100,8 +100,9 @@ impl PreparedIfc {
             retained_unknown_bounds: unknown,
         };
         let key = format!(
-            "ocs-compatible-v1|{}|{:?}|{:016x}|{:016x}|{:016x}|{:?}",
+            "ocs-compatible-v1|{}|{:?}|{:?}|{:016x}|{:016x}|{:016x}|{:?}",
             self.revision,
+            self.csg_failure_policy,
             r.selection,
             r.cut_elevation_metres.to_bits(),
             r.depth_metres.to_bits(),

@@ -206,3 +206,123 @@ fn step_section_trivia_and_declared_schema_are_respected() {
         );
     }
 }
+
+#[test]
+fn csg_policy_is_in_preparation_revision_without_changing_source() {
+    let strict = load_ifc(WALLS, &options()).unwrap().model;
+    let warn = load_ifc_with_csg_policy(WALLS, &options(), IfcCsgFailurePolicy::Warn)
+        .unwrap()
+        .model;
+    assert_eq!(strict.source_revision(), warn.source_revision());
+    let request = PlanPreparation {
+        cut_elevation_metres: 1.2,
+        depth_metres: 1.5,
+        boundary_margin_metres: 1e-4,
+        selection: GeometrySelection::DepthRange,
+    };
+    let projection_options = bim_drawing::input::ProjectionOptions {
+        identity_policy: bim_drawing::input::IdentityPolicy::RequirePersistentObjects,
+        tolerances: bim_drawing::input::GeometryTolerances {
+            edge_snap_metres: 1e-4,
+            min_segment_metres: 1e-4,
+            crease_angle_radians: 20f64.to_radians(),
+        },
+        visibility: bim_drawing::input::DepthRasterOptions {
+            long_side_pixels: 2048,
+            min_pixel_metres: 1e-4,
+            absolute_bias_metres: 0.02,
+            pixel_bias: 4.,
+        },
+    };
+    let a = strict
+        .prepare_plan(&request)
+        .unwrap()
+        .project(
+            bim_drawing::input::PersistentIdRef {
+                scheme: "test",
+                value: "strict-policy",
+            },
+            None,
+            &projection_options,
+        )
+        .unwrap();
+    let b = warn
+        .prepare_plan(&request)
+        .unwrap()
+        .project(
+            bim_drawing::input::PersistentIdRef {
+                scheme: "test",
+                value: "warning-policy",
+            },
+            None,
+            &projection_options,
+        )
+        .unwrap();
+    assert_ne!(
+        a.view.generation.preparation.revision,
+        b.view.generation.preparation.revision
+    );
+    assert_eq!(a.view.segments.len(), b.view.segments.len());
+    assert_eq!(
+        load_ifc_with_csg_policy(b"broken", &options(), IfcCsgFailurePolicy::Warn)
+            .unwrap_err()
+            .code,
+        "ifc.invalid_step"
+    );
+}
+#[test]
+#[ignore = "requires explicitly supplied local SampleHouse file; never copied into repository"]
+fn sample_house_warning_load_can_project() {
+    let bytes = std::fs::read(
+        std::env::var("BIM_DRAWING_SAMPLE_HOUSE_PATH").expect("explicit fixture path"),
+    )
+    .unwrap();
+    assert_eq!(
+        load_ifc(&bytes, &options()).unwrap_err().code,
+        "ifc.geometry_failed"
+    );
+    let report = load_ifc_with_csg_policy(&bytes, &options(), IfcCsgFailurePolicy::Warn).unwrap();
+    assert!(report
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "ifc.csg_fallback"));
+    assert!(report
+        .diagnostics
+        .iter()
+        .any(|d| d.object_step_id == Some(2327)));
+    assert!(report.model.objects().iter().any(|o| o.step_id == 2327));
+    let plan = report
+        .model
+        .prepare_plan(&PlanPreparation {
+            cut_elevation_metres: report.model.storeys()[0].elevation_metres + 1.2,
+            depth_metres: 1.5,
+            boundary_margin_metres: 1e-4,
+            selection: GeometrySelection::DepthRange,
+        })
+        .unwrap();
+    let options = bim_drawing::input::ProjectionOptions {
+        identity_policy: bim_drawing::input::IdentityPolicy::AllowSnapshotLocalObjects,
+        tolerances: bim_drawing::input::GeometryTolerances {
+            edge_snap_metres: 1e-4,
+            min_segment_metres: 1e-4,
+            crease_angle_radians: 20f64.to_radians(),
+        },
+        visibility: bim_drawing::input::DepthRasterOptions {
+            long_side_pixels: 2048,
+            min_pixel_metres: 1e-4,
+            absolute_bias_metres: 0.02,
+            pixel_bias: 4.,
+        },
+    };
+    let output = plan
+        .project(
+            bim_drawing::input::PersistentIdRef {
+                scheme: "test",
+                value: "sample-house-warnings",
+            },
+            None,
+            &options,
+        )
+        .unwrap();
+    assert!(!output.view.segments.is_empty());
+}

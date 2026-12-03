@@ -2,7 +2,10 @@
 // Copyright 2026 Bjorn Fidder. LGPL-3.0-or-later.
 use super::*;
 use bim_drawing::output::PersistentId;
-use bim_drawing_ifc::{load_ifc, IfcLoadOptions, IfcPreparationProfile, IfcSourceDescriptor};
+use bim_drawing_ifc::{
+    load_ifc_with_csg_policy, IfcCsgFailurePolicy, IfcLoadOptions, IfcPreparationProfile,
+    IfcSourceDescriptor,
+};
 
 pub(super) fn load(bytes: &[u8], label: &str) -> Result<PlanModel, String> {
     // This preview supports one input per prepared model. The caller supplies its
@@ -12,7 +15,7 @@ pub(super) fn load(bytes: &[u8], label: &str) -> Result<PlanModel, String> {
     } else {
         label
     };
-    let report = load_ifc(
+    let report = load_ifc_with_csg_policy(
         bytes,
         &IfcLoadOptions {
             source: IfcSourceDescriptor {
@@ -27,6 +30,7 @@ pub(super) fn load(bytes: &[u8], label: &str) -> Result<PlanModel, String> {
             },
             profile: IfcPreparationProfile::OcsCompatibleV1,
         },
+        IfcCsgFailurePolicy::Warn,
     )
     .map_err(|e| {
         if e.code == "ifc.invalid_step" {
@@ -39,7 +43,11 @@ pub(super) fn load(bytes: &[u8], label: &str) -> Result<PlanModel, String> {
         }
     })?;
     for d in &report.diagnostics {
-        log::warn!("IFC preparation: {}: {}", d.code, d.message);
+        if d.code == "ifc.geometry_diagnostics" {
+            log::info!("IFC preparation: {}: {}", d.code, d.message);
+        } else {
+            log::warn!("IFC preparation: {}: {}", d.code, d.message);
+        }
     }
     let model = report.model;
     Ok(PlanModel {
@@ -72,6 +80,7 @@ pub(super) fn load(bytes: &[u8], label: &str) -> Result<PlanModel, String> {
         preparation_warnings: report
             .diagnostics
             .iter()
+            .filter(|d| d.code != "ifc.geometry_diagnostics")
             .map(|d| format!("{}: {}", d.code, d.message))
             .collect(),
         prepared: model,

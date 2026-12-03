@@ -102,6 +102,50 @@ def validate_pinned_lock(text):
     if digest!='b32be5392dee48a1cb03b45b30dd2635496dc4942c5f9cde4b5414e71d259996':
         raise ValueError("OCS dependencies differ from the inspected pinned lock graph")
 
+def warning_ui_state(s):
+    if 'pub warning: Option<String>' in s: return s
+    s=s.replace('    pub error: Option<String>,','    pub error: Option<String>,\n    pub warning: Option<String>,',1)
+    s=s.replace('            error: None,','            error: None,\n            warning: None,',1)
+    s=s.replace('    depth: String,\n}', '    depth: String,\n    warning: Option<String>,\n}',1)
+    s=s.replace('        dialog.depth = previous.depth.clone();','        dialog.depth = previous.depth.clone();\n        dialog.warning = previous.warning.clone();',1)
+    s=s.replace('            depth: self.depth.clone(),','            depth: self.depth.clone(),\n            warning: self.warning.clone(),',1)
+    s=s.replace('        self.choices = model','        self.warning = None;\n        self.choices = model',1)
+    return s
+
+def warning_locale(s, message):
+    if '    .geometry-warning = ' in s: return s
+    assert 'ifc2plan =\n' in s
+    return s.replace('ifc2plan =\n','ifc2plan =\n    .geometry-warning = '+message+'\n',1)
+
+def warning_command(s):
+    if 'has_preparation_warnings' in s: return s
+    return s.replace('state.set_model(model);','''#[cfg(feature = "shared-projection")]
+                        let has_preparation_warnings = !model.preparation_warnings.is_empty();
+                        state.set_model(model);
+                        #[cfg(feature = "shared-projection")]
+                        { state.warning = has_preparation_warnings.then(|| crate::tr!("ifc2plan", "geometry-warning")); }''',1)
+
+def warning_ui(s):
+    s=warning_ui_state(s)
+    if '// IFC warning status area' in s: return s
+    s=s.replace('{button, column, row,','{button, column, container, row, scrollable,',1)
+    start=s.index('    if state.pending {',s.index('pub fn view('))
+    end=s.index('    let ready =',start)
+    s=s[:start]+'''    // IFC warning status area: reserve room during loading; keep the footer reachable.
+    let status: Option<Element<'_, Message>> = if state.pending {
+        Some(text(if state.model.is_some() { crate::tr!("ifc2plan", "generating") } else { crate::tr!("ifc2plan", "reading") }).size(12).into())
+    } else if let Some(error) = &state.error {
+        Some(text(error).size(12).style(|theme: &iced::Theme| text::Style { color: Some(theme.palette().danger.base.color) }).into())
+    } else {
+        state.warning.as_ref().map(|warning| text(warning).size(12).color(iced::Color::from_rgb(0.90,0.64,0.18)).into())
+    };
+    if let Some(status) = status {
+        controls = controls.push(container(scrollable(status)).width(Fill).height(50));
+    }
+'''+s[end:]
+    s+='\n#[cfg(all(test, not(target_arch = "wasm32")))]\nmod ifc_warning_ui_tests;\n'
+    return s
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ocs", required=True, type=Path)
@@ -142,6 +186,17 @@ def main():
                         state.set_model(model);
                     },'''))
     update('crates/ocs_io/src/io/xref/ifc_slice.rs',lambda s: source_load_site(s,'&path.to_string_lossy()'))
+    update('src/app/commands/ifc_plan.rs',warning_command)
+    update('crates/ocs_ui/src/ui/window/ifc_plan.rs',warning_ui)
+    for language,message in {
+        'en-US':'Geometry warning. You can still create a plan. Check the geometry; details are in the command history.',
+        'nl-NL':'Geometriewaarschuwing. Je kunt een plattegrond maken. Controleer de geometrie; details staan in de commandogeschiedenis.',
+    }.items():
+        update(f'locales/{language}/opencadstudio.ftl',lambda s,message=message: warning_locale(s,message))
+    ui_test=repo/'crates/ocs_ui/src/ui/window/ifc_plan/ifc_warning_ui_tests.rs'
+    ui_test.parent.mkdir(exist_ok=True)
+    ui_bytes=(core/'integrations/ocs/ifc_warning_ui_tests.rs').read_bytes()
+    if not ui_test.exists() or ui_test.read_bytes()!=ui_bytes: ui_test.write_bytes(ui_bytes)
     update('Cargo.toml',root_manifest)
     update('Cargo.lock',preview_lockfile)
     for name in ['shared_projection.rs','prepared_loader.rs']:

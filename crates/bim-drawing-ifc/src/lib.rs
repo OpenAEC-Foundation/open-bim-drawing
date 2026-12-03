@@ -10,6 +10,13 @@ pub struct IfcSourceDescriptor {
 pub enum IfcPreparationProfile {
     OcsCompatibleV1,
 }
+/// Whether reported CSG failures reject a load or retain returned meshes with warnings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IfcCsgFailurePolicy {
+    #[default]
+    Reject,
+    Warn,
+}
 #[derive(Clone, Debug)]
 pub struct IfcLoadOptions {
     pub source: IfcSourceDescriptor,
@@ -54,6 +61,7 @@ pub struct PreparedIfc {
     pub(crate) revision: String,
     pub(crate) project: Option<String>,
     pub(crate) source: IfcSourceDescriptor,
+    pub(crate) csg_failure_policy: IfcCsgFailurePolicy,
 }
 #[derive(Debug)]
 pub(crate) struct IfcMesh {
@@ -88,7 +96,7 @@ mod plan;
 pub use plan::*;
 mod load;
 mod storeys;
-pub use load::load_ifc;
+pub use load::{load_ifc, load_ifc_with_csg_policy};
 #[cfg(test)]
 mod load_tests;
 #[cfg(test)]

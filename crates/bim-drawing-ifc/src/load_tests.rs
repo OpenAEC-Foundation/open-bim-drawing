@@ -145,3 +145,71 @@ fn opening_cutters_survive_output_exclusions() {
     }
     assert!(cut_count >= 4);
 }
+
+#[test]
+fn csg_warning_policy_only_relaxes_reported_csg_failures() {
+    let csg = ifc_lite_processing::ProcessingStats {
+        total_csg_failures: 1,
+        products_with_failures: 1,
+        ..Default::default()
+    };
+    assert_eq!(
+        load::validate_backend_with_csg_policy(None, &csg, IfcCsgFailurePolicy::Reject)
+            .unwrap_err()
+            .code,
+        "ifc.geometry_failed"
+    );
+    assert!(load::validate_backend_with_csg_policy(None, &csg, IfcCsgFailurePolicy::Warn).is_ok());
+    assert_eq!(
+        load::validate_backend_with_csg_policy(Some(8), &csg, IfcCsgFailurePolicy::Warn)
+            .unwrap_err()
+            .code,
+        "ifc.invalid_units"
+    );
+    let refused = ifc_lite_processing::ProcessingStats {
+        refused_input_elements: 1,
+        ..Default::default()
+    };
+    assert_eq!(
+        load::validate_backend_with_csg_policy(None, &refused, IfcCsgFailurePolicy::Warn)
+            .unwrap_err()
+            .code,
+        "ifc.geometry_failed"
+    );
+}
+
+#[test]
+fn actual_geometry_loss_is_distinguished_from_opening_statistics() {
+    for details in [
+        ifc_lite_geometry::GeometryDiagnostics {
+            total_unsupported_items: 1,
+            ..Default::default()
+        },
+        ifc_lite_geometry::GeometryDiagnostics {
+            total_budget_refusals: 1,
+            ..Default::default()
+        },
+        ifc_lite_geometry::GeometryDiagnostics {
+            oversized_ref_drops: 1,
+            ..Default::default()
+        },
+    ] {
+        let stats = ifc_lite_processing::ProcessingStats {
+            geometry_diagnostics: Some(details),
+            ..Default::default()
+        };
+        assert!(load::backend_diagnostics(&stats)
+            .iter()
+            .any(|d| d.code == "ifc.geometry_loss"));
+    }
+    let normal = ifc_lite_processing::ProcessingStats {
+        geometry_diagnostics: Some(ifc_lite_geometry::GeometryDiagnostics {
+            hosts_with_openings: 1,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert!(load::backend_diagnostics(&normal)
+        .iter()
+        .all(|d| d.code == "ifc.geometry_diagnostics"));
+}

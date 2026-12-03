@@ -24,6 +24,12 @@ dependencies = [
 '''
 
 class PreviewLockTests(unittest.TestCase):
+    def test_warning_text_is_localized_and_repeatable(self):
+        original='ifc2plan =\n    .create = Create Floor Plan\n'
+        changed=preview.warning_locale(original,'Geometry warning. You can still create a plan.')
+        self.assertIn('.geometry-warning = Geometry warning.',changed)
+        self.assertEqual(preview.warning_locale(changed,'Geometry warning. You can still create a plan.'),changed)
+
     def test_reader_manifest_is_optional_and_idempotent(self):
         original='[features]\ntest-hooks = []\n[dependencies]\n'
         result=preview.reader_manifest(original,Path('C:/drawing'))

@@ -166,6 +166,35 @@ mod tests {
             "two-walls.ifc"
         );
     }
+    #[test]
+    #[ignore = "explicit local IFC evaluation; no user model copied into source"]
+    fn csg_warning_model_still_generates_cad() {
+        let bytes = std::fs::read(
+            std::env::var("BIM_DRAWING_SAMPLE_HOUSE_PATH").expect("explicit IFC path"),
+        )
+        .unwrap();
+        let model = load_model_for_source(&bytes, "Ifc4_SampleHouse.ifc").unwrap();
+        assert!(model
+            .preparation_warnings
+            .iter()
+            .any(|w| w.contains("ifc.csg_fallback")));
+        assert!(model
+            .preparation_warnings
+            .iter()
+            .any(|w| w.contains("2327")));
+        let cut = model.storeys[0].elevation + 1.2;
+        let lines = entities(&model, "Ifc4_SampleHouse.ifc", cut, 1.5).unwrap();
+        assert!(!lines.is_empty());
+        assert!(lines.iter().any(|l| source::read(l.common())
+            .unwrap()
+            .elements
+            .iter()
+            .any(|e| e.step_id == 2327)));
+        println!(
+            "SampleHouse: {} CAD lines with visible preparation warnings",
+            lines.len()
+        );
+    }
     fn assert_covered(expected: &[PlanLine], actual: &[PlanLine]) {
         for line in expected {
             let a = line.start;
@@ -217,6 +246,10 @@ mod tests {
             )
             .unwrap();
             let model = load_model_for_source(&bytes, file).unwrap();
+            assert!(
+                model.preparation_warnings.is_empty(),
+                "clean fixture should not display warnings: {file}"
+            );
             let cut = case["cut_metres"].as_f64().unwrap();
             let depth = case["depth_metres"].as_f64().unwrap();
             let before: Vec<_> = case["lines"]
