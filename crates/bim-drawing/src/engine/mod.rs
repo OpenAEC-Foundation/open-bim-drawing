@@ -1,6 +1,7 @@
 mod consolidate;
 mod cut;
 mod edges;
+pub(crate) mod legacy_ocs;
 pub(crate) mod source;
 mod visibility;
 pub(crate) struct RawSegment {
@@ -26,7 +27,27 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
     diagnostics.extend(visible.stage.diagnostics);
     let consolidated = consolidate::consolidate(r, stage.segments, visible.stage.segments, &t)?;
     diagnostics.extend(consolidated.diagnostics);
-    let mut segments = consolidated.segments;
+    finish(
+        r,
+        t,
+        consolidated.segments,
+        diagnostics,
+        visible.evaluation,
+        "downward-plan",
+        "2",
+    )
+}
+
+fn finish(
+    r: &ProjectionRequest<'_>,
+    mut t: source::SourceTables,
+    mut segments: Vec<DrawingSegment>,
+    mut diagnostics: Vec<Diagnostic>,
+    visibility: VisibilityEvaluation,
+    semantics: &str,
+    revision: &str,
+) -> ProjectionResult {
+    let s = r.input.scene;
     // Default output retains only visible attribution, not a candidate archive.
     let used: std::collections::BTreeSet<_> = segments
         .iter()
@@ -125,9 +146,9 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
                     semantics: RevisionedId {
                         identity: PersistentId {
                             scheme: "bim-drawing".into(),
-                            value: "downward-plan".into(),
+                            value: semantics.into(),
                         },
-                        revision: "2".into(),
+                        revision: revision.into(),
                     },
                     output_contract_version: 1,
                 },
@@ -142,7 +163,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
             bounds,
             coverage,
             completion: Completion::Complete,
-            visibility: visible.evaluation,
+            visibility,
         },
         diagnostics,
     })

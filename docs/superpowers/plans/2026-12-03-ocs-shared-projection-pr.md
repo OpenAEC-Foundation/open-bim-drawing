@@ -42,3 +42,31 @@
 - [ ] Confirm the public dependency resolves without local paths, audit the final diff, retain only the necessary adapter/tests/docs, and commit on the OCS task branch.
 - [ ] Push to the user's existing OCS fork and create the upstream PR, linking the core PR/revision, relevant original IFC2PLAN work, actual checks and remaining limits. Follow CI to a concrete reviewable state.
 - [ ] Audit retained task refs/worktrees and report exact dependency pins, source/runtime locations and cache reasons. No merge or production rollout is implied by opening the PR.
+
+## Approved compatibility extension
+
+The user explicitly chose the complete IFC2PLAN/XREF migration, including
+version-bound compatibility in this repository. No projection implementation
+remains in OCS. This extends Task2; it does not implement a general continuity
+matcher or silently migrate old references.
+
+- [ ] Add `ProjectionProfile::{SharedV2,OcsLegacyV1}` and `project_with_profile`
+  without adding required fields to existing requests. Keep `project` as SharedV2.
+- [ ] Freeze the original OCS f32 algorithm in the geometry crate. Accept only
+  its supported evaluated f32/identity-placement/downward-plan/options contract;
+  preserve raw subdivision, exact-endpoint cut precedence and contributor union.
+  Return the same attributed ProjectedView with explicit legacy semantics and
+  actual raster metadata. Reuse shared validation/report construction.
+- [ ] Add `PreparedPlan::project_with_profile`; legacy requires unfiltered All
+  geometry. Keep IFC preparation in bim-drawing-ifc and geometry in bim-drawing.
+- [ ] Pin exact subdivision/source comparisons to the existing genuine OCS
+  export, beyond the earlier physical-coverage tests. Fail unsupported settings.
+- [ ] OCS imports new plans with SharedV2. IFC-XREF v1 tags select OcsLegacyV1;
+  newly created references persist a v2 tag with an explicit SharedV2 profile.
+  Preserve old v1 tags when saving legacy references; reject unknown profiles.
+- [ ] Preserve the legacy XREF hash namespace and normalized-BOM source digest.
+  Freeze genuine old geometry/handle data from the old OCS source and test
+  legacy read/regenerate, DWG/DXF save/reopen, unchanged handles, and associative
+  dimensions including a moved-wall reload. Test new profile persistence too.
+- [ ] Publish the verified new core revision and update only the two Git pins
+  in OCS before final production checks/review/PR.

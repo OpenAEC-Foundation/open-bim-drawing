@@ -17,6 +17,19 @@ pub enum IfcCsgFailurePolicy {
     Reject,
     Warn,
 }
+/// Ambiguous object IDs cannot be persistent projection identities. The
+/// permissive policy retains original metadata but projects them snapshot-locally.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IfcIdentityPolicy {
+    #[default]
+    RejectAmbiguous,
+    AllowSnapshotLocal,
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct IfcLoadPolicy {
+    pub csg_failures: IfcCsgFailurePolicy,
+    pub object_identity: IfcIdentityPolicy,
+}
 #[derive(Clone, Debug)]
 pub struct IfcLoadOptions {
     pub source: IfcSourceDescriptor,
@@ -96,7 +109,7 @@ mod plan;
 pub use plan::*;
 mod load;
 mod storeys;
-pub use load::{load_ifc, load_ifc_with_csg_policy};
+pub use load::{load_ifc, load_ifc_with_csg_policy, load_ifc_with_policy};
 #[cfg(test)]
 mod load_tests;
 #[cfg(test)]

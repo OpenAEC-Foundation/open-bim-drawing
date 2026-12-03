@@ -86,6 +86,24 @@ fn duplicate_globalid_is_error() {
         load_ifc(s.as_bytes(), &options()).unwrap_err().code,
         "ifc.invalid_source"
     );
+    let report = load_ifc_with_policy(
+        s.as_bytes(),
+        &options(),
+        IfcLoadPolicy {
+            object_identity: IfcIdentityPolicy::AllowSnapshotLocal,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(report.model.objects().len(), 2);
+    assert_eq!(
+        report.model.objects()[0].global_id,
+        report.model.objects()[1].global_id
+    );
+    assert!(report
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "ifc.ambiguous_identity"));
 }
 #[test]
 fn invalid_step_is_error() {

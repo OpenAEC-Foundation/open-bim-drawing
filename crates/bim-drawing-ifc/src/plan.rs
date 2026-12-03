@@ -29,6 +29,7 @@ pub struct PreparedPlan<'a> {
     model: &'a PreparedIfc,
     meshes: Vec<usize>,
     locals: Vec<String>,
+    persistent: Vec<bool>,
     view: OrthographicView,
     selection: GeometrySelection,
     revision: String,
@@ -113,8 +114,17 @@ impl PreparedIfc {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
+        let mut counts = std::collections::HashMap::new();
+        for id in self.objects.iter().filter_map(|o| o.global_id.as_deref()) {
+            *counts.entry(id).or_insert(0usize) += 1;
+        }
         Ok(PreparedPlan {
             model: self,
+            persistent: self
+                .objects
+                .iter()
+                .map(|o| o.global_id.as_deref().is_some_and(|id| counts[id] == 1))
+                .collect(),
             locals: self
                 .objects
                 .iter()
@@ -147,12 +157,36 @@ impl PreparedPlan<'_> {
         view_id: Option<PersistentIdRef<'_>>,
         options: &ProjectionOptions,
     ) -> ProjectionResult {
+        self.project_with_profile(ProjectionProfile::SharedV2, result_id, view_id, options)
+    }
+    /// Legacy references require the original complete scene: filtering changes
+    /// its global edge adjacency and depth-raster sampling grid.
+    pub fn project_with_profile(
+        &self,
+        profile: ProjectionProfile,
+        result_id: PersistentIdRef<'_>,
+        view_id: Option<PersistentIdRef<'_>>,
+        options: &ProjectionOptions,
+    ) -> ProjectionResult {
+        if profile == ProjectionProfile::OcsLegacyV1 && self.selection != GeometrySelection::All {
+            return Err(ProjectionFailure {
+                result_id: result_id.into(),
+                diagnostics: vec![Diagnostic {
+                    code: "legacy.requires_full_scene".into(),
+                    message: "OCS v1 requires GeometrySelection::All".into(),
+                    severity: Severity::Error,
+                    stage: DiagnosticStage::Input,
+                    target: DiagnosticTarget::Global,
+                }],
+            });
+        }
         if self.selection == GeometrySelection::DepthRange {
             let all: Vec<_> = (0..self.model.meshes.len()).collect();
             let full = Scene {
                 model: self.model,
                 meshes: &all,
                 locals: &self.locals,
+                persistent: &self.persistent,
             };
             bim_drawing::validate_request(&request(self, &full, result_id, view_id, options))?;
         }
@@ -160,8 +194,12 @@ impl PreparedPlan<'_> {
             model: self.model,
             meshes: &self.meshes,
             locals: &self.locals,
+            persistent: &self.persistent,
         };
-        bim_drawing::project(request(self, &selected, result_id, view_id, options))
+        bim_drawing::project_with_profile(
+            request(self, &selected, result_id, view_id, options),
+            profile,
+        )
     }
 }
 fn request<'a>(
@@ -196,6 +234,7 @@ struct Scene<'a> {
     model: &'a PreparedIfc,
     meshes: &'a [usize],
     locals: &'a [String],
+    persistent: &'a [bool],
 }
 
 impl ProjectionScene for Scene<'_> {
@@ -232,7 +271,7 @@ impl ProjectionScene for Scene<'_> {
         let o = self.model.objects.get(h.0)?;
         Some(ObjectRef {
             source: SourceHandle(0),
-            identity: match &o.global_id {
+            identity: match o.global_id.as_ref().filter(|_| self.persistent[h.0]) {
                 Some(g) => IdentityRef::Persistent(PersistentIdRef {
                     scheme: "ifc.globalid",
                     value: g,
@@ -291,6 +330,69 @@ impl ProjectionScene for Scene<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn duplicate_global_ids_remain_distinct_snapshot_objects() {
+        let mut m = model();
+        m.objects[1].global_id = m.objects[0].global_id.clone();
+        let mut o = options();
+        o.identity_policy = IdentityPolicy::AllowSnapshotLocalObjects;
+        let p = m.prepare_plan(&prep(GeometrySelection::All)).unwrap();
+        for profile in [ProjectionProfile::SharedV2, ProjectionProfile::OcsLegacyV1] {
+            let report = p
+                .project_with_profile(
+                    profile,
+                    PersistentIdRef {
+                        scheme: "test",
+                        value: "duplicate",
+                    },
+                    None,
+                    &o,
+                )
+                .unwrap();
+            assert_ne!(
+                report.view.objects[0].identity,
+                report.view.objects[1].identity
+            );
+            assert!(report
+                .view
+                .objects
+                .iter()
+                .all(|o| matches!(o.identity, Identity::SnapshotLocal(_))));
+        }
+    }
+    #[test]
+    fn legacy_requires_complete_geometry_and_records_its_semantics() {
+        let m = model();
+        for selection in [GeometrySelection::All, GeometrySelection::DepthRange] {
+            let p = m.prepare_plan(&prep(selection)).unwrap();
+            let r = p.project_with_profile(
+                ProjectionProfile::OcsLegacyV1,
+                PersistentIdRef {
+                    scheme: "test",
+                    value: "legacy",
+                },
+                None,
+                &options(),
+            );
+            if selection == GeometrySelection::All {
+                assert_eq!(
+                    r.unwrap()
+                        .view
+                        .generation
+                        .generator
+                        .semantics
+                        .identity
+                        .value,
+                    "ocs-legacy-plan"
+                );
+            } else {
+                assert_eq!(
+                    r.unwrap_err().diagnostics[0].code,
+                    "legacy.requires_full_scene"
+                );
+            }
+        }
+    }
     #[test]
     fn filtering_preserves_an_occluders_actual_effect() {
         let mut m = model();
@@ -459,6 +561,7 @@ mod tests {
             model: &m,
             meshes: &p.meshes,
             locals: &p.locals,
+            persistent: &p.persistent,
         };
         assert_eq!(s.object_count(), 2);
         assert_eq!(s.mesh_count(), 1);
@@ -501,6 +604,7 @@ mod tests {
                 model: &m,
                 meshes: &p.meshes,
                 locals: &p.locals,
+                persistent: &p.persistent,
             };
             let PositionBuffer::F32(v) = s.mesh(MeshHandle(0)).unwrap().positions else {
                 panic!("precision changed")

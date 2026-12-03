@@ -1,5 +1,14 @@
 use std::ops::Range;
 
+/// Versioned geometry semantics. Legacy is frozen for already persisted OCS
+/// references; new drawings should use SharedV2. Unsupported legacy inputs fail.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ProjectionProfile {
+    #[default]
+    SharedV2,
+    OcsLegacyV1,
+}
+
 // Dense, zero-based indices into one frozen scene. Never persistent identities.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 pub struct SourceHandle(pub usize);

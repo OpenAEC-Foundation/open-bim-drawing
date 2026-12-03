@@ -121,6 +121,8 @@ pub enum DerivationKind {
     CutIntersection,
     BoundaryEdge,
     CreaseEdge,
+    /// Frozen OCS feature classification (boundary or crease was not retained).
+    LegacyFeatureEdge,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]

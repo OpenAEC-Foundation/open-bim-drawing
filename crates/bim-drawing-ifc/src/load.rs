@@ -94,6 +94,23 @@ pub fn load_ifc_with_csg_policy(
     options: &IfcLoadOptions,
     policy: IfcCsgFailurePolicy,
 ) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_with_policy(
+        bytes,
+        options,
+        IfcLoadPolicy {
+            csg_failures: policy,
+            ..Default::default()
+        },
+    )
+}
+/// Explicit opt-in load policies. Callers must surface returned diagnostics;
+/// these policies do not repair geometry or restore ambiguous persistent IDs.
+pub fn load_ifc_with_policy(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policies: IfcLoadPolicy,
+) -> Result<IfcLoadReport, IfcLoadError> {
+    let policy = policies.csg_failures;
     let source = &options.source;
     if [&source.identity, &source.coordinate_system]
         .iter()
@@ -222,7 +239,14 @@ pub fn load_ifc_with_csg_policy(
     for o in objects.values() {
         if let Some(g) = &o.global_id {
             if !seen.insert(g) {
-                return Err(error("ifc.invalid_source", "Duplicate GlobalId"));
+                if policies.object_identity == IfcIdentityPolicy::RejectAmbiguous {
+                    return Err(error("ifc.invalid_source", "Duplicate GlobalId"));
+                }
+                diagnostics.push(IfcDiagnostic {
+                    code: "ifc.ambiguous_identity",
+                    message: format!("Duplicate GlobalId {g}; affected objects use snapshot-local projection identities"),
+                    object_step_id: Some(o.step_id),
+                });
             }
         }
     }
