@@ -5,6 +5,24 @@ use std::collections::{BTreeMap, BTreeSet};
 use support::FixtureScene;
 type Key = [[i64; 2]; 2];
 type Lines = BTreeMap<Key, (u8, BTreeSet<String>)>;
+#[test]
+fn exact_cut_precedence_does_not_invent_cut_provenance_for_projected_sources() {
+    let scene = FixtureScene::case("overlap");
+    let report = project_with_profile(
+        scene.request("overlap-provenance"),
+        ProjectionProfile::OcsLegacyV1,
+    )
+    .unwrap();
+    assert!(report
+        .view
+        .segments
+        .iter()
+        .filter(|s| s.role == ProjectionRole::Cut)
+        .any(|s| s
+            .contributors
+            .iter()
+            .any(|a| report.view.attributions[a.0].kind == DerivationKind::LegacyFeatureEdge)));
+}
 fn key(ends: [[f64; 2]; 2]) -> Key {
     let mut ends = ends.map(|p| p.map(|x| (x * 1_000_000.).round() as i64));
     ends.sort();

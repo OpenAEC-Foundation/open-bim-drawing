@@ -107,16 +107,9 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
                 segments.len() - 1
             });
             for source in line.sources {
-                // Cut has precedence on exact duplicates, including attribution
-                // classification; do not claim a projected role for a cut line.
-                let attribution = if segments[index].role == ProjectionRole::Cut {
-                    tables.attribution(
-                        &s.batch(BatchHandle(source)).unwrap(),
-                        DerivationKind::CutIntersection,
-                    )
-                } else {
-                    sources[source]
-                };
+                // Cut precedence affects the drawn role, not the derivation:
+                // a coincident projected source did not cross the cut plane.
+                let attribution = sources[source];
                 if !segments[index].contributors.contains(&attribution) {
                     segments[index].contributors.push(attribution);
                 }
