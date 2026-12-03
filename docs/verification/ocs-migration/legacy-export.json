@@ -1,0 +1,75 @@
+{
+  "source_repository": "https://github.com/HakanSeven12/OpenCADStudio",
+  "source_commit": "e766db75c4fe24d0e2e6505e24b0f0ac8a488a3d",
+  "sources": [
+    {
+      "path": "crates/ocs_io/src/ifc_plan/mod.rs",
+      "git_blob": "531acfb5ce8f0aa2ac2bf1802dd496066832212a",
+      "sha256": "a0f8ffdbd33a5cfb7c960637a54af69427f18a5a689a07ccf0a8ad76d8761e19"
+    },
+    {
+      "path": "crates/ocs_io/src/ifc_plan/section.rs",
+      "git_blob": "52de5264d356fe263ee2567141f8163c55999675",
+      "sha256": "5b7a1caf1308373becce1bd0a1d2c1de864690086044356f21874460e6ffadce"
+    },
+    {
+      "path": "crates/ocs_io/src/io/xref/ifc_slice.rs",
+      "git_blob": "a719f2ce861a6cdcb0c6ce0be7acf2d59d3b4e37",
+      "sha256": "9a9649ec706ce6add9852736a598eefc8b1fa8790b6da7f66d4952dab85ec49b"
+    }
+  ],
+  "adaptations": "Test-module import/path visibility only; geometry, IFC loader, CAD mapping and XREF hash bodies unchanged. Normalized original bytes verified.",
+  "golden_path": "tests/fixtures/ifc-xref/legacy-ocs-v1.json",
+  "golden_sha256": "af22d0b34356058b97fdac8d15a51e18df23d33eae1afa231139e8ce3c17dac1",
+  "cases": {
+    "bom": 24,
+    "coincident-walls": 12,
+    "duplicate-globalid": 24,
+    "millimetre-walls": 24,
+    "missing-globalid": 24,
+    "missing-globalid-bom": 24,
+    "placed-walls": 12,
+    "two-walls": 24,
+    "wall-moved": 24,
+    "wall-with-opening": 36
+  },
+  "contents": [
+    "CAD endpoint f64 bits",
+    "layer",
+    "line handle",
+    "complete IFC source string XDATA including STEP contributors"
+  ],
+  "comparison_status": "producer captured; candidate comparison pending",
+  "receipt": {
+    "schema_version": 1,
+    "request_id": "88ca3a1adfca4550b67a46005403aa4e",
+    "admitted": true,
+    "drain_confirmed": true,
+    "exit_code": 0,
+    "timed_out": false,
+    "reason": null,
+    "admission_mode": "large",
+    "memory_profile": "33f0e0fe60763de72d4ddb535ee5a7ca3bd30c5f2872a9e21f076cd6244db94d",
+    "memory": {
+      "working_set_bytes": 0,
+      "private_bytes": 0,
+      "private_working_set_bytes": 0,
+      "peak_commit_bytes": 8869961728,
+      "peak_working_set_bytes": 8070709248,
+      "process_count": 0,
+      "low_priority_count": 0,
+      "priority_failures": 0,
+      "complete": true,
+      "sampled_at_monotonic": 1897890.5532644,
+      "minimum_available_bytes": 8256614400,
+      "minimum_commit_available_bytes": 28597338112,
+      "priority_failures_total": 18,
+      "successful_samples": 8557,
+      "process_observations_total": 42285,
+      "low_priority_observations_total": 42268,
+      "failed_samples": 0,
+      "final_kernel_peak_confirmed": true
+    },
+    "finished_utc": "2026-12-03T15:35:36.665783+00:00"
+  }
+}

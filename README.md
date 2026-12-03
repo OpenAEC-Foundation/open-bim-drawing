@@ -28,6 +28,12 @@ one load. Use your local build coordinator where required. The core remains
 independently testable with `cargo test -p bim-drawing --locked`; daily core
 changes need no application build. See [IFC verification](docs/verification/ifc-preparation.md).
 
+New projections use `ProjectionProfile::SharedV2`. The explicitly versioned
+`OcsLegacyV1` profile preserves the original OCS projection semantics for existing
+IFC XREFs through the same scene/result interfaces. Unsupported legacy requests
+fail rather than silently changing the drawing. See the
+[OCS compatibility boundary](docs/ocs-legacy-profile.md).
+
 ## Motivation
 
 Open BIM Suite already generates floor plans, sections, and elevations from

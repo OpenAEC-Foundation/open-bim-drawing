@@ -23,6 +23,13 @@ the original behavior. Other requests fail explicitly. IFC callers must
 prepare `GeometrySelection::All`: the original global adjacency and raster grid
 can change even when removed geometry lies outside the visible depth.
 
+Projection compatibility also assumes compatible evaluated input. The IFC route
+currently uses `OcsCompatibleV1` preparation and pins IFClite 30.0.0. A future
+tessellator/preparation upgrade must not silently change the input of persisted
+v1 references: qualify that preparation separately or introduce an explicit
+migration. Freezing only the projection algorithm cannot preserve handles when
+its upstream mesh subdivision changes.
+
 Strict IFC loading still rejects duplicate GlobalIds. Classification scans
 source-schema IfcRoot instances before geometry exclusion, including products
 without representations, without retaining their decoded records. An explicit

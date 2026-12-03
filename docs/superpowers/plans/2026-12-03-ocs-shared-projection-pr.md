@@ -70,3 +70,34 @@ matcher or silently migrate old references.
   dimensions including a moved-wall reload. Test new profile persistence too.
 - [ ] Publish the verified new core revision and update only the two Git pins
   in OCS before final production checks/review/PR.
+
+## Agreed development loop
+
+The user confirmed that real IFC2PLAN/XREF integration still needs an OCS build
+at each integration round. Catch geometry problems before that expensive gate:
+core fixtures first, then an independent DXF result opened in a prebuilt OCS
+viewer, and only then the actual pinned-library consumer checks. Keep one OCS
+baseline per development round instead of continually following main.
+
+OCS already provides the same-origin `?embed=1` / `ocs:open` ArrayBuffer bridge
+for this DXF preview. Its host_bridge source is unchanged between the accepted
+prototype b81c9602d and current e766db75 main. A standalone generator/preview
+wrapper can use that public drawing boundary without recompiling OCS. This
+preview does not qualify IFC import, XREF persistence/reload or associations.
+The dedicated preview harness is a follow-up; do not interrupt the current
+necessary component build or claim that harness has already been delivered.
+
+## Follow-up issue after the OCS PR exists
+
+The user requested an OCS issue about reducing incremental integration-build
+cost, then explicitly deferred filing until the open-bim-drawing adoption PR
+is open. File it only after that OCS PR, linking the concrete migration.
+Check for an existing equivalent issue first. Investigate a small IFC/CAD
+adapter build boundary and headless tests with minimal dependencies: current
+ocs_io reaches ocs_base (full iced defaults) and ocs_model (ocs_solid), so even
+its focused cold IFC tests compile GPU and solid-kernel dependencies. Do not
+claim that every kernel edit rebuilds unchanged third-party crates or that
+the observed cold build is a measured warm incremental regression. Request
+separate cold/unchanged/core-body/core-API/OCS-update timing evidence and preserve
+the real IFC2PLAN/XREF integration gate. DXF embed is an earlier visual check,
+not a replacement for the host integration.
