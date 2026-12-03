@@ -1,0 +1,44 @@
+# OCS shared IFC projection upstream PR plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to execute this continuation inline. One fresh whole-change review before publication of the OCS PR.
+
+**Goal:** Submit an OCS PR that uses open-bim-drawing by default for IFC2PLAN and IFC XREF preparation/projection.
+
+**Architecture:** Carry the already approved and browser-qualified prepared-model integration into current OCS main. OCS owns dialogs, CAD conversion, layers, XDATA and XREF updates; `bim-drawing-ifc` owns IFC preparation and selection, and `bim-drawing` owns projection. Use immutable, publicly fetchable Git dependencies rather than local paths or an optional preview backend.
+
+**Tech stack:** Rust/Cargo, IFClite30, existing OCS native and WebAssembly targets.
+
+**Spec:** Existing approved `../specs/2026-12-02-ifc-loading-and-selection-design.md`, input/output designs, and qualified implementation at396735e. The user accepted the working viewer and requested the upstream PR; this is its delivery continuation, not a new projection algorithm or UI redesign.
+
+## Constraints and review focus
+
+- Preserve the existing live dist-warnings viewer, caches, source identity, millimetre output, layers, XDATA and XREF handle/reload behavior.
+- Keep explicit CSG warning mode in OCS, fatal malformed inputs, warning visibility and readiness; the library default remains strict.
+- Preserve all current-main dependency revisions except the new pinned shared crates. No local absolute dependency/test paths in the OCS PR.
+- Reuse the current consumer checkout; its qualified prototype is saved on codex/shared-projection-preview atb81c9602d. Do not copy caches/checkouts into archives.
+- Use the shared runner with3600s admission waits for every compilation. Future complete web builds use the installed OCS chain; a changed default-feature pipeline needs explicit adaptation, not a bypass.
+- Verify missing GlobalIds, coincident contributors, directory basenames, invalid ranges, normal fixture warnings, CSG fallback, and stable XREF reload/DWG-DXF source metadata.
+- Keep the unrelated ribbon layout issue#4122 separate.
+
+## Task1: Publish a fetchable core revision
+
+- [ ] Run `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings` through the runner; reuse unchanged earlier external SampleHouse/browser qualification.
+- [ ] Publish the current core implementation on its task branch and create the corresponding core PR against main. Record the immutable Git SHA used by OCS.
+- [ ] Preserve this branch while the OCS manifest pins its commit, including after any squash/rebase merge until the consumer pin is updated.
+
+## Task2: Replace the OCS preview switch with the shared default
+
+- [ ] Create codex/use-open-bim-drawing from freshly fetched main in the existing consumer checkout. Preserve the prototype ref/runtime and local generated-output exclusions.
+- [ ] In `crates/ocs_io/Cargo.toml` add mandatory Git-pinned `bim-drawing` and `bim-drawing-ifc`; update only the required lock graph.
+- [ ] In `crates/ocs_io/src/ifc_plan/mod.rs`, retain `PlanModel`, `Storey`, `PlanLine`, `load_model`, `load_model_for_source`, `source_basename`, and `entities`; make the prepared model and diagnostic list unconditional. Remove old direct IFC preparation and `section.rs` geometry code, keeping CAD conversion/XDATA.
+- [ ] Port qualified `prepared_loader.rs` and `shared_projection.rs`, removing preview naming and local-only helpers. Retain the frozen nine IFC before-loader cases plus CAD/source/range/selection tests; adapt the coincident-source regression to a real IFC fixture rather than constructing private legacy meshes.
+- [ ] Route both root `src/app/commands/ifc_plan.rs` and `crates/ocs_io/src/io/xref/ifc_slice.rs` through source-labelled preparation. Port the bounded warning UI and retained-warning regression in `crates/ocs_ui/src/ui/window/ifc_plan.rs` and its test module.
+- [ ] Add the warning attribute to every existing locale catalog, with reviewed English/Dutch and English fallback entries elsewhere, preserving key parity.
+- [ ] Run focused native ocs_io IFC/XREF tests, the explicit local SampleHouse CAD test, warning/readiness UI tests, and current-main app/worker WebAssembly compilation checks. Preserve profiles/targets/cache directories. Document any unrelated upstream failure without calling it a pass.
+
+## Task3: Review and open the OCS PR
+
+- [ ] Request one independent review of the production migration; fix important findings with focused verification.
+- [ ] Confirm the public dependency resolves without local paths, audit the final diff, retain only the necessary adapter/tests/docs, and commit on the OCS task branch.
+- [ ] Push to the user's existing OCS fork and create the upstream PR, linking the core PR/revision, relevant original IFC2PLAN work, actual checks and remaining limits. Follow CI to a concrete reviewable state.
+- [ ] Audit retained task refs/worktrees and report exact dependency pins, source/runtime locations and cache reasons. No merge or production rollout is implied by opening the PR.
