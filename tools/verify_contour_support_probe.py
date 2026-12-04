@@ -1,0 +1,92 @@
+"""Light integrity verifier only; never launches a build."""
+from pathlib import Path
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import subprocess
+import uuid
+ROOT = Path(__file__).resolve().parents[1]
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+def freeze_path(run):
+    run=Path(run)
+    return run.with_name(run.name+'.freeze.json')
+def inputs(root):
+    paths={p for pattern in ['Cargo.toml','Cargo.lock','build.rs','.cargo/config.toml','crates/*/Cargo.toml','crates/*/build.rs','crates/*/src/**/*.rs','crates/*/tests/**/*.rs','crates/*/tests/fixtures/**/*','tools/*contour_support_probe.py'] for p in root.glob(pattern) if p.is_file()}
+    return {p.relative_to(root).as_posix():digest(p) for p in sorted(paths)}
+def load(path):
+    path=Path(path)
+    if not path.is_file() or path.stat().st_size>8*1024*1024:
+        raise ValueError('missing or oversized JSON: '+str(path))
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+def bounded_run(run,root):
+    run=Path(run).resolve()
+    if run.parent!=(root/'compat-runs').resolve() or not run.name.replace('-','').replace('_','').isalnum():
+        raise ValueError('run must be a named direct child of compat-runs')
+    return run
+def freeze(run, root=ROOT):
+    root=Path(root).resolve();run=bounded_run(run,root)
+    if run.exists() or freeze_path(run).exists():raise ValueError('freeze requires fresh run')
+    try:
+        revision=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True,stderr=subprocess.DEVNULL).strip()
+    except subprocess.CalledProcessError:
+        if root==ROOT:raise
+        revision='unversioned-unit-fixture'
+    state={'schema':'contour-support-freeze-v1','run_id':str(uuid.uuid4()),'created_utc':datetime.now(timezone.utc).isoformat(),'root':str(root),'revision':revision,'inputs':inputs(root),'invocations':{}}
+    for role,package,test in [('producer','bim-drawing-ifc','contour_evaluation::support_probe::report::emit_support_probe'),('consumer','bim-drawing','engine::contour_visibility_probe::run_generated_packets')]:
+        receipt=run.with_name(run.name+'.'+role+'.json')
+        if receipt.exists():raise ValueError('receipt path already exists')
+        state['invocations'][role]={'cwd':str(root),'argv':['cargo','test','--locked','-p',package,'--lib',test,'--','--ignored','--exact','--test-threads=1'],'receipt':str(receipt)}
+    with freeze_path(run).open('x',encoding='utf-8') as f:json.dump(state,f,indent=2)
+    return state
+def check(run, root=ROOT):
+    root=Path(root).resolve();run=bounded_run(run,root);state=load(freeze_path(run))
+    if state['schema']!='contour-support-freeze-v1' or Path(state['root'])!=root or state['inputs']!=inputs(root):raise ValueError('source freeze changed')
+    manifest=load(run/'manifest.json')
+    if manifest['run_id']!=state['run_id'] or manifest['freeze_digest']!=digest(freeze_path(run)):raise ValueError('manifest/freeze mismatch')
+    files=manifest['files']
+    if not isinstance(files,list) or not 1<=len(files)<=24:raise ValueError('case limit')
+    names=set();ids=set()
+    for entry in files:
+        name=entry['name']
+        if Path(name).name!=name or not name.endswith('.json') or not name[:-5].replace('-','').replace('_','').isalnum() or name in names:raise ValueError('unsafe/duplicate packet name')
+        names.add(name);path=run/name
+        if digest(path)!=entry['sha256']:raise ValueError('packet hash changed')
+        packet=load(path)
+        if packet['schema']!='contour-support-probe-v1' or packet['run_id']!=state['run_id'] or packet['freeze_digest']!=manifest['freeze_digest'] or packet['id'] in ids:raise ValueError('packet identity/version mismatch')
+        ids.add(packet['id'])
+    if {p.name for p in run.glob('*.json')}!=names|{'manifest.json'}:raise ValueError('unexpected packet payload')
+    return state,manifest,ids
+def accept(run, producer_receipt, consumer_receipt, root=ROOT):
+    run=Path(run).resolve();state,manifest,ids=check(run,root);requests=set()
+    for role,path in [('producer',producer_receipt),('consumer',consumer_receipt)]:
+        if Path(path).resolve()!=Path(state['invocations'][role]['receipt']).resolve():raise ValueError('wrong receipt destination')
+        receipt=load(path)
+        if receipt.get('admitted') is not True or receipt.get('drain_confirmed') is not True or receipt.get('exit_code')!=0:raise ValueError('payload not successfully drained')
+        request=receipt.get('request_id')
+        if not request or request in requests or datetime.fromisoformat(receipt['finished_utc'])<datetime.fromisoformat(state['created_utc']):raise ValueError('stale/duplicate receipt')
+        requests.add(request)
+    results=load(run/'consumer'/'result.json')
+    if results['run_id']!=state['run_id'] or results['freeze_digest']!=manifest['freeze_digest']:raise ValueError('result freeze mismatch')
+    rows=results['cases']
+    if len(rows)!=len(ids) or {r['id'] for r in rows}!=ids:raise ValueError('missing/duplicate results')
+    for row in rows:
+        if row.get('tokens_preserved') is not True:raise ValueError('support tokens lost')
+        if row['status']=='Evaluated' and row['matches_expected'] is not True:raise ValueError('qualified visibility expectation failed: '+row['id'])
+        if row['status'] not in ['Evaluated','RasterLimit','NotAttempted']:raise ValueError('unknown result status')
+    return {'status':'accepted-experiment-evidence','run_id':state['run_id'],'cases':len(rows),'requests':sorted(requests)}
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=['freeze','check','accept']);parser.add_argument('run',type=Path)
+    parser.add_argument('--producer-receipt',type=Path);parser.add_argument('--consumer-receipt',type=Path)
+    args=parser.parse_args()
+    if args.action=='freeze':out=freeze(args.run)
+    elif args.action=='check':
+        state,_,ids=check(args.run);out={'status':'freeze-and-packets-valid','run_id':state['run_id'],'cases':len(ids)}
+    else:
+        if not args.producer_receipt or not args.consumer_receipt:parser.error('accept requires both receipts')
+        out=accept(args.run,args.producer_receipt,args.consumer_receipt)
+    print(json.dumps(out,indent=2))
+if __name__=='__main__':main()

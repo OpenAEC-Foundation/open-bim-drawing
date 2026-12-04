@@ -1,0 +1,642 @@
+{
+  "schema": "contour-support-probe-v1",
+  "run_id": "committed-analytic-control",
+  "id": "crossing-control",
+  "input_kind": "AnalyticControl",
+  "helper_status": "NotRun",
+  "view": {
+    "origin": [
+      0.0,
+      0.0,
+      4.0
+    ],
+    "depth": 4.0
+  },
+  "scene": {
+    "revision": "analytic-1",
+    "frame_id": {
+      "scheme": "analytic-control",
+      "value": "frame"
+    },
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "sources": [
+      {
+        "id": {
+          "scheme": "analytic-control",
+          "value": "source"
+        },
+        "revision": "1"
+      }
+    ],
+    "objects": [
+      {
+        "source": 0,
+        "identity": {
+          "kind": "persistent",
+          "id": {
+            "scheme": "analytic-control",
+            "value": "ramp"
+          }
+        }
+      },
+      {
+        "source": 0,
+        "identity": {
+          "kind": "persistent",
+          "id": {
+            "scheme": "analytic-control",
+            "value": "mask"
+          }
+        }
+      }
+    ],
+    "meshes": [
+      {
+        "positions": [
+          0.0,
+          0.0,
+          3.0,
+          2.0,
+          0.0,
+          1.0,
+          2.0,
+          1.0,
+          1.0,
+          0.0,
+          1.0,
+          3.0,
+          0.0,
+          0.0,
+          1.0,
+          2.0,
+          0.0,
+          3.0,
+          2.0,
+          1.0,
+          3.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "indices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3,
+          4,
+          5,
+          6,
+          4,
+          6,
+          7
+        ]
+      },
+      {
+        "positions": [
+          0.75,
+          -0.1,
+          2.5,
+          1.25,
+          -0.1,
+          2.5,
+          1.25,
+          0.2,
+          2.5,
+          0.75,
+          0.2,
+          2.5
+        ],
+        "indices": [
+          0,
+          1,
+          2,
+          0,
+          2,
+          3
+        ]
+      }
+    ],
+    "batches": [
+      {
+        "mesh": 0,
+        "object": 0,
+        "triangles": [
+          0,
+          4
+        ],
+        "placement": {
+          "metres_per_unit": 1.0,
+          "linear": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "part": null,
+        "project": true,
+        "occlude": true,
+        "style": null
+      },
+      {
+        "mesh": 1,
+        "object": 1,
+        "triangles": [
+          0,
+          2
+        ],
+        "placement": {
+          "metres_per_unit": 1.0,
+          "linear": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "part": null,
+        "project": false,
+        "occlude": true,
+        "style": null
+      }
+    ]
+  },
+  "scope": {
+    "source": {
+      "scheme": "analytic-control",
+      "value": "source"
+    },
+    "revision": "1",
+    "object": {
+      "kind": "persistent",
+      "id": {
+        "scheme": "analytic-control",
+        "value": "ramp"
+      }
+    },
+    "source_handle": 0,
+    "object_handle": 0,
+    "batches": [
+      0
+    ],
+    "frame": {
+      "scheme": "analytic-control",
+      "value": "frame"
+    },
+    "origin": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "triangles": [
+    {
+      "points": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          2.0,
+          0.0,
+          3.0
+        ],
+        [
+          2.0,
+          1.0,
+          3.0
+        ]
+      ],
+      "mesh": 0,
+      "ordinal": 0,
+      "placement": {
+        "metres_per_unit": 1.0,
+        "linear": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "declarations": [
+        0
+      ]
+    },
+    {
+      "points": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          2.0,
+          1.0,
+          3.0
+        ],
+        [
+          0.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "mesh": 0,
+      "ordinal": 1,
+      "placement": {
+        "metres_per_unit": 1.0,
+        "linear": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "declarations": [
+        0
+      ]
+    },
+    {
+      "points": [
+        [
+          0.0,
+          0.0,
+          3.0
+        ],
+        [
+          2.0,
+          0.0,
+          1.0
+        ],
+        [
+          2.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "mesh": 0,
+      "ordinal": 2,
+      "placement": {
+        "metres_per_unit": 1.0,
+        "linear": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "declarations": [
+        0
+      ]
+    },
+    {
+      "points": [
+        [
+          0.0,
+          0.0,
+          3.0
+        ],
+        [
+          2.0,
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0,
+          3.0
+        ]
+      ],
+      "mesh": 0,
+      "ordinal": 3,
+      "placement": {
+        "metres_per_unit": 1.0,
+        "linear": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "declarations": [
+        0
+      ]
+    }
+  ],
+  "recovery": {
+    "failure": null,
+    "unresolved": [],
+    "certificate_valid": true,
+    "supports": [
+      {
+        "edge": 0,
+        "interval": [
+          0.0,
+          0.5
+        ],
+        "ends": [
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            1.0,
+            0.0,
+            2.0
+          ]
+        ],
+        "supports": [
+          0
+        ],
+        "triangle": 0,
+        "near": [
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            1.0,
+            0.0,
+            2.0
+          ]
+        ],
+        "far": [
+          [
+            0.0,
+            0.0,
+            1.0
+          ],
+          [
+            1.0,
+            0.0,
+            2.0
+          ]
+        ],
+        "weights": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.0
+          ]
+        ],
+        "far_weights": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.0
+          ]
+        ]
+      },
+      {
+        "edge": 0,
+        "interval": [
+          0.5,
+          1.0
+        ],
+        "ends": [
+          [
+            1.0,
+            0.0,
+            2.0
+          ],
+          [
+            2.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "supports": [
+          1
+        ],
+        "triangle": 2,
+        "near": [
+          [
+            1.0,
+            0.0,
+            2.0
+          ],
+          [
+            2.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "far": [
+          [
+            1.0,
+            0.0,
+            2.0
+          ],
+          [
+            2.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "weights": [
+          [
+            0.5,
+            0.5,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ]
+        ],
+        "far_weights": [
+          [
+            0.5,
+            0.5,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ]
+        ]
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "edge": 0,
+      "interval": [
+        0.0,
+        0.5
+      ],
+      "ends": [
+        [
+          0.0,
+          0.0,
+          1.0
+        ],
+        [
+          1.0,
+          0.0,
+          2.0
+        ]
+      ],
+      "supports": [
+        0
+      ]
+    },
+    {
+      "edge": 0,
+      "interval": [
+        0.5,
+        1.0
+      ],
+      "ends": [
+        [
+          1.0,
+          0.0,
+          2.0
+        ],
+        [
+          2.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "supports": [
+        1
+      ]
+    }
+  ],
+  "expected": {
+    "hidden_x": [
+      0.75,
+      1.25
+    ],
+    "subpixel": false
+  },
+  "edges": [
+    [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        2.0,
+        0.0
+      ]
+    ]
+  ]
+}

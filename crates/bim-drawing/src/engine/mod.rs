@@ -1,4 +1,6 @@
 mod consolidate;
+#[cfg(test)]
+mod contour_visibility_probe;
 mod cut;
 mod edges;
 pub(crate) mod legacy_ocs;

@@ -38,6 +38,7 @@ dependencies = [
  "ifc-lite-core",
  "ifc-lite-geometry",
  "ifc-lite-processing",
+ "serde_json",
  "sha2 0.11.1",
 ]
 

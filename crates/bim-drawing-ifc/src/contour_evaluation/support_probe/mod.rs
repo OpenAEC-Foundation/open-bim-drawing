@@ -2,6 +2,8 @@
 mod catalogue;
 mod fixtures;
 mod lift;
+mod packet;
+mod report;
 use bim_drawing::{input::*, output::*};
 use std::collections::BTreeMap;
 
@@ -211,7 +213,7 @@ fn clipped_vertices_retain_original_triangle_barycentrics() {
 fn invalid_or_mixed_scope_is_explicit() {
     let mut scene = fixtures::Scene::ramp();
     scene.batches.push(scene.batches[0].clone());
-    scene.batches[1].part = Some("different".into());
+    scene.batches[1].part = Some(Identity::SnapshotLocal("different".into()));
     let (view, opts) = (default_view(), options());
     assert!(matches!(
         catalogue::build_catalogue(
