@@ -1,7 +1,7 @@
 use super::*;
 use bim_drawing::{input::*, output::*};
 
-struct Scene<'a> {
+pub(super) struct Scene<'a> {
     case: &'a ProbeCase,
     positions: Vec<f64>,
 }
@@ -98,7 +98,7 @@ impl ProjectionScene for Scene<'_> {
     }
 }
 
-fn scene(case: &ProbeCase) -> Scene<'_> {
+pub(super) fn scene(case: &ProbeCase) -> Scene<'_> {
     Scene {
         case,
         positions: evaluated(case).unwrap(),

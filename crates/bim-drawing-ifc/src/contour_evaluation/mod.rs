@@ -4,6 +4,7 @@ mod compare;
 mod fixtures;
 mod ifc_cases;
 mod report;
+mod support_probe;
 use bim_drawing::input::Placement;
 use bim_drawing::output::{Identity, PersistentId};
 
