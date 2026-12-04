@@ -31,6 +31,9 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
 - Consumer dependencies should pin an immutable tested commit reachable from
   main, rather than a disposable task branch or floating main. A normal merge
   can preserve that ancestry; check pins before squash/rebase or ref cleanup.
+- `main` is protected against force-pushes and deletion, including by admins.
+  Ordinary pushes of locally reviewed/tested merges remain allowed; this rule
+  does not require pull requests or GitHub status checks.
 
 # Shared Windows build coordination
 

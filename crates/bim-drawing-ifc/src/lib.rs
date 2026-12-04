@@ -117,6 +117,8 @@ mod load;
 mod storeys;
 pub use load::{load_ifc, load_ifc_with_csg_policy, load_ifc_with_policy};
 #[cfg(test)]
+mod contour_evaluation;
+#[cfg(test)]
 mod load_tests;
 #[cfg(test)]
 thread_local! { pub(crate) static BACKEND_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
