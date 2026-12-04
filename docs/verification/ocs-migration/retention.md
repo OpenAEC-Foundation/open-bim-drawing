@@ -108,3 +108,32 @@ OCS source remains clean on codex/use-open-bim-drawing at 0e7faabcd, with its
 fork branch still present. The prototype ref/runtime and native/WASM caches
 remain for the open OCS PR and potential review fixes. The focused UI job has
 finished with exit 0 and confirmed drain; no own build remains active.
+
+## Local main workflow and completed PR cleanup — 4 December 2026
+
+At the user's request, local integration and pushing main is now the default;
+new task branches have no codex/ prefix. Existing upstream OCS PR #4146 keeps
+its source branch until merge. The agreement is recorded in AGENTS.md.
+
+Documentation PR #6 was integrated locally by e6ac0b09b6fc8988494cc96fa770327e8acbc618,
+and PR #13 by cd84147699d21019359124c1e24fcb6250d5dd4e. After pushing main,
+GitHub independently reported both PRs closed/merged. Both former task refs
+were then removed locally and remotely and their absence verified:
+codex/ocs-migration-verification (23a2e05) and
+codex/ifclite-contour-evaluation-plan (4173729). The earlier merged core topic
+codex/ocs-projection-preview (c7c3b27) had already been removed. All these
+commits, including the consumer's tested ebd7900 pin, remain reachable on main.
+
+The merged changes affect only AGENTS.md and documentation/evidence. Rust
+sources, Cargo manifests and lockfile are unchanged from 8d8dea3. Documentation
+diff checks and the three successful/drained native/worker/UI receipts were
+checked; no redundant compiler run was needed.
+
+The current worktree stays on main with unique untracked outputs and private
+receipts retained. The clean root checkout stays on docs/projection-input-design
+at 857202a, with two non-ancestor policy commits (857202a and 4caef68); that
+checked-out branch was not part of either PR cleanup. OCS's clean migration
+worktree/branch 0e7faabcd and prototype b81c9602d, plus existing native/WASM and
+core caches, remain for the open OCS adoption PR and review feedback. The Suite
+reference still contains unique evaluation changes. No other task's worktree,
+source, runtime or cache was deleted.
