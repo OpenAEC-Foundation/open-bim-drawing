@@ -1,8 +1,8 @@
 # IFClite contour evaluation and kernel boundary
 
-Status: proposed design for a bounded experiment, 4 December 2026. The user
-requested issue updates and a concrete plan, not implementation or a change to
-the production projection contract. Tracking: issues #10, #11 and #12; existing
+Status: bounded experiment executed after separate user authorization on
+4 December 2026; [qualification and decision](../../verification/ifclite-contour/qualification.md).
+The production projection contract remains unchanged. Tracking: issues #10, #11 and #12; existing
 issues #1–#3 and #7–#9 contain the comparison findings.
 
 ## Decision and alternatives
@@ -27,8 +27,8 @@ Three approaches were considered:
    handling. It does not replace the consumer contract. Do not build that bridge
    in this experiment.
 
-This document records the recommended approach, not user approval to implement
-the proposed test harness.
+This document records the design; subsequent explicit user authorization led
+to the test harness and report linked above.
 
 ## Evidence and executable target
 

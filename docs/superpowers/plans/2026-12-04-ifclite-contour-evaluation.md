@@ -10,6 +10,11 @@
 
 **Spec:** [Contour evaluation and kernel boundary](../specs/2026-12-04-ifclite-contour-evaluation-design.md).
 
+Executed with user authorization on 4 December 2026. See the
+[qualified fixture report](../../verification/ifclite-contour/qualification.md)
+and [measurements](../../verification/ifclite-contour/report.md). This remains
+a test-only experiment; no production contour provider was enabled.
+
 ## Global Constraints
 
 - Change no production public API, profile, manifest, lockfile, CAD adapter or default.
