@@ -34,13 +34,13 @@
 - [x] Port qualified `prepared_loader.rs` and `shared_projection.rs`, removing preview naming and local-only helpers. Retain the frozen nine IFC before-loader cases plus CAD/source/range/selection tests; adapt the coincident-source regression to a real IFC fixture rather than constructing private legacy meshes.
 - [x] Route both root `src/app/commands/ifc_plan.rs` and `crates/ocs_io/src/io/xref/ifc_slice.rs` through source-labelled preparation. Port the bounded warning UI and retained-warning regression in `crates/ocs_ui/src/ui/window/ifc_plan.rs` and its test module.
 - [x] Add the warning attribute to every existing locale catalog, with reviewed English/Dutch and English fallback entries elsewhere, preserving key parity.
-- [ ] Run focused native ocs_io IFC/XREF tests, the explicit local SampleHouse CAD test, warning/readiness UI tests, and current-main app/worker WebAssembly compilation checks. Preserve profiles/targets/cache directories. Document any unrelated upstream failure without calling it a pass.
+- [x] Run focused native ocs_io IFC/XREF tests, the explicit local SampleHouse CAD test, warning/readiness UI tests, and current-main app/worker WebAssembly compilation checks. Preserve profiles/targets/cache directories. Document any unrelated upstream failure without calling it a pass.
 
 ## Task3: Review and open the OCS PR
 
 - [x] Request one independent review of the production migration; fix important findings with focused verification.
 - [x] Confirm the public dependency resolves without local paths, audit the final diff, retain only the necessary adapter/tests/docs, and commit on the OCS task branch.
-- [ ] Push to the user's existing OCS fork and create the upstream PR, linking the core PR/revision, relevant original IFC2PLAN work, actual checks and remaining limits. Follow CI to a concrete reviewable state.
+- [x] Push to the user's existing OCS fork and create the upstream PR, linking the core PR/revision, relevant original IFC2PLAN work, actual checks and remaining limits. Follow CI to a concrete reviewable state.
 - [x] Audit retained task refs/worktrees and report exact dependency pins, source/runtime locations and cache reasons. No merge or production rollout is implied by opening the PR.
 
 ## Approved compatibility extension
@@ -64,7 +64,7 @@ matcher or silently migrate old references.
 - [x] OCS imports new plans with SharedV2. IFC-XREF v1 tags select OcsLegacyV1;
   newly created references persist a v2 tag with an explicit SharedV2 profile.
   Preserve old v1 tags when saving legacy references; reject unknown profiles.
-- [ ] Preserve the legacy XREF hash namespace and normalized-BOM source digest.
+- [x] Preserve the legacy XREF hash namespace and normalized-BOM source digest.
   Freeze genuine old geometry/handle data from the old OCS source and test
   legacy read/regenerate, DWG/DXF save/reopen, unchanged handles, and associative
   dimensions including a moved-wall reload. Test new profile persistence too.
@@ -132,3 +132,15 @@ a pass or needlessly duplicated; fresh actual PR CI supplies that qualification.
 The own obsolete feat/first-floor-plan and OCS reference-alias refs were removed
 after replacement/pin/worktree/PR/script checks; their commits remain reachable.
 Other tasks unique or active work and all needed caches/viewer assets remain.
+
+## Final relevant-gate qualification
+
+All eight root IFC-XREF probes passed on both Linux and Windows. Windows root
+tests report4162passed/0failed/16ignored; Linux4162passed/1failed/16ignored,
+with the unchanged offscreen GPU GLSL test as the sole failure. Windows later
+stopped at the upstream Taiwanese-catalog duplicate-key test: its real merge
+parent539a3319e already contains all117duplicate keys. The candidate adds only
+one unique warning attribute. These full-workspace failures are disclosed,
+not treated as passes. Focused local IFC UI runtime passed2tests, exit0/draintrue.
+Core integrated independently on main via8d8dea3, preserving the ebd7900 pin.
+No additional OCS source changes or full build are needed for this qualification.

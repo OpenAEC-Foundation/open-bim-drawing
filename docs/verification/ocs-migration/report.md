@@ -60,10 +60,7 @@ It passed in 3m12s with exit 0 and confirmed Job drain. See the
 [actual receipt](release-worker.json). This is release-profile type checking,
 not a published bundle or browser test.
 
-## Still open
-
-- Focused IFC warning UI runtime test and the Windows native CI result.
-- Remaining upstream CI jobs.
+## Native runtime results and upstream limitations
 
 The current [full native CI run](https://github.com/HakanSeven12/OpenCADStudio/actions/runs/47312595970)
 targets candidate 0e7faabcd. Results must come from this corrected source;
@@ -79,9 +76,24 @@ the GLSL backend rejects a depth-texture `textureLoad` in `wire.pipeline`.
 Neither its test source nor `src/shaders/wire.wgsl` differs from the original
 baseline in this PR. This is a failure of the full gate, not a clean workspace
 pass. See [the Linux job](https://github.com/HakanSeven12/OpenCADStudio/actions/runs/47312595970/job/144971534300).
-Cargo stopped before executing the UI crate tests, so a focused
-`cargo test --locked -p ocs_ui --lib ifc_ -- --test-threads=1` is queued locally
-through the shared runner rather than repeating the full application gate.
+Cargo stopped before executing the UI crate tests. The focused local command
+`cargo test --locked -p ocs_ui --lib ifc_ -- --test-threads=1` subsequently
+passed both tests: warning visibility/Create readiness and loaded controls
+fitting the loading-window height. Compilation took 5m07s and test execution
+0.21s; exit 0 and authoritative Job drain were confirmed. See the
+[runtime receipt](ui-runtime.json). No full local application gate was repeated.
+
+The [Windows job](https://github.com/HakanSeven12/OpenCADStudio/actions/runs/47312595970/job/144971533817)
+passed its root suite: **4162 passed, 0 failed, 16 ignored**, including all
+eight IFC-XREF probes. Root integration tests also ran before Cargo stopped in
+`ocs_base` on `every_catalog_covers_and_formats_the_source_catalog`: 117 duplicate
+keys in the Taiwanese catalog. The real CI merge is 5f0d941f, with upstream
+parent 539a3319e and candidate parent 0e7faabcd. Reading that exact upstream
+catalog found 11620 entries / 11503 unique keys (117 duplicates); the merge has
+11621 / 11504 (the same 117 duplicates plus this PR's unique warning attribute).
+The earlier recorded base 85a65f8cc is not the actual CI merge's upstream parent.
+Thus the catalog defect is present on the tested upstream, not introduced by
+the IFC migration. The full Windows workspace gate remains failed.
 
 Before publishing the simulator-scope correction, the local command
 `cargo check --locked -p OpenCADStudio -p ocs_ui --lib --tests` passed in 15m52s,
@@ -107,8 +119,9 @@ check. The strict Clippy pass above concerns the shared core workspace.
 Repository scripts, architecture and security-audit jobs completed successfully;
 they do not replace the open native tests.
 
-The OCS PR remains draft while its necessary gates are open. The shared core
-can be integrated independently: its Rust source, manifests and lockfile have
+The relevant IFC component, host XREF, UI and WASM gates are qualified; the OCS
+PR can be reviewed with the unrelated workspace failures disclosed. The shared core
+was integrated independently through merge commit 8d8dea3: its Rust source, manifests and lockfile have
 not changed since the successful workspace tests and strict Clippy at ebd7900.
 The accepted static
 viewer still serves the earlier prototype; it is not represented as browser
