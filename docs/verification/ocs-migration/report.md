@@ -62,13 +62,26 @@ not a published bundle or browser test.
 
 ## Still open
 
-- Native host/UI tests, including legacy and shared XREF dimension associations,
-  moved-wall reload and DWG/DXF save/reopen.
+- Focused IFC warning UI runtime test and the Windows native CI result.
 - Remaining upstream CI jobs.
 
 The current [full native CI run](https://github.com/HakanSeven12/OpenCADStudio/actions/runs/47312595970)
 targets candidate 0e7faabcd. Results must come from this corrected source;
 earlier failed or interrupted runs do not establish native runtime qualification.
+
+The Linux root library tests have now executed: **4162 passed, 1 failed,
+16 ignored**. All eight IFC-XREF probes passed, covering legacy and shared
+reloads, moved walls, openings, source snapshot reuse, browser reloads,
+dimension associations, and legacy DWG/DXF save/reopen. The single failure is
+the unchanged offscreen GPU test
+`dual_backend_rich_scene_fidelity_isolation_and_grounding::case_2`:
+the GLSL backend rejects a depth-texture `textureLoad` in `wire.pipeline`.
+Neither its test source nor `src/shaders/wire.wgsl` differs from the original
+baseline in this PR. This is a failure of the full gate, not a clean workspace
+pass. See [the Linux job](https://github.com/HakanSeven12/OpenCADStudio/actions/runs/47312595970/job/144971534300).
+Cargo stopped before executing the UI crate tests, so a focused
+`cargo test --locked -p ocs_ui --lib ifc_ -- --test-threads=1` is queued locally
+through the shared runner rather than repeating the full application gate.
 
 Before publishing the simulator-scope correction, the local command
 `cargo check --locked -p OpenCADStudio -p ocs_ui --lib --tests` passed in 15m52s,
@@ -94,7 +107,10 @@ check. The strict Clippy pass above concerns the shared core workspace.
 Repository scripts, architecture and security-audit jobs completed successfully;
 they do not replace the open native tests.
 
-The PR remains draft while the necessary gates are open. The accepted static
+The OCS PR remains draft while its necessary gates are open. The shared core
+can be integrated independently: its Rust source, manifests and lockfile have
+not changed since the successful workspace tests and strict Clippy at ebd7900.
+The accepted static
 viewer still serves the earlier prototype; it is not represented as browser
 qualification of this final default migration.
 

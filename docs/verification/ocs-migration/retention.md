@@ -82,3 +82,18 @@ review feedback. Fresh full Windows/Linux PR CI supplies native qualification;
 the interrupted local root build is not duplicated. The separate release-worker
 check was actually rerun and passed. Free C: space observed during this audit
 was approximately 429.7 GiB; no storage recovery was needed.
+
+## Shared-core main integration
+
+The user requested integrating the shared core independently of the remaining
+OCS UI/runtime gates. Use a regular GitHub merge commit so the tested ebd7900
+consumer pin remains in main's ancestry. Preserve the current source worktree
+and its topic branch while the OCS migration, local UI check, private receipts
+and unique untracked visualization files still use it. No compiler cache is
+made obsolete by this integration.
+
+The pre-merge audit found core remote main at 607cf44 and the topic at e1e15e9.
+The OCS migration worktree is clean at 0e7faabcd; its local prototype b81c9602d
+still belongs to the accepted viewer. Upstream OCS main has advanced to
+539a3319e, independently of this core integration. Its old local main and other
+tasks' retained refs have not been deleted or classified as obsolete.
