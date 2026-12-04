@@ -104,3 +104,24 @@ integration and push; no experiment remote task branch is needed.
 
 The plan's temporary renderer, PNGs, briefs and ledger are removed after the
 selected evidence is retained. Other tasks' scratch and caches are untouched.
+
+Post-integration audit: the root worktree is at `857202a2a0cf1dcfd55d44134ce5d52614de6db8`
+on `docs/projection-input-design`, with `857202a` and `4caef68` outside main's
+ancestry. OCS consumer source is `0e7faabcd4aad019db0a32d39609c2e0933908ff`
+(open PR #4146); retained prototype branch is `b81c9602d`. Its two drawing
+dependencies pin `ebd7900cfc43a042a75a3447d309b2c12f3a895a`, verified reachable
+from main. Suite remains at `50bae3d24f4df55fe47ed739ac4cf4d2c826fa96`
+with unique `src/drawing.rs` and `src/drawing/` evaluation changes.
+
+The audit also found these **other tasks' remote leftovers** in
+`BjornFidder/OpenCADStudio`:
+
+| Branch | Ref commit | Integrated PR | Retention blocker |
+| --- | --- | --- | --- |
+| `plotting-scale-pdf` | `8be4b35f8de51c8674a66cab371ce1e63c75f49a` | #3245 merged | Owning checkout, unique work and dependency-pin status not qualified here; deletion needs the other-task authorization required by AGENTS.md. |
+| `shared-file-sources` | `e9eade00844ea4d4a2d689e7558856afe2a84ac9` | #3967 merged | Same; related native peer work was active during this task. |
+| `shared-mline-ocs` | `1d3c1da70cd790b1fab4306243cb0d854c225191` | #2957 merged | Owning checkout/dependency use remains unverified; preserve pending its owner's cleanup audit. |
+
+These are reported candidates, not a claim that the refs are safe to delete.
+Only the current experiment's obsolete task branch was deleted; core remote
+has main only, and the repository has no open PRs at completion.
