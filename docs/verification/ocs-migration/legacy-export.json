@@ -39,7 +39,7 @@
     "line handle",
     "complete IFC source string XDATA including STEP contributors"
   ],
-  "comparison_status": "producer captured; candidate comparison pending",
+  "comparison_status": "candidate passed all ten exact legacy cases in the focused OCS suite (17 passed, 1 explicitly external-model ignored)",
   "receipt": {
     "schema_version": 1,
     "request_id": "88ca3a1adfca4550b67a46005403aa4e",
@@ -71,5 +71,39 @@
       "final_kernel_peak_confirmed": true
     },
     "finished_utc": "2026-12-03T15:35:36.665783+00:00"
+  },
+  "candidate_commit": "678014645f983da1d0444153d201b61e1e6de39a",
+  "candidate_core_pin": "ebd7900cfc43a042a75a3447d309b2c12f3a895a",
+  "comparison_receipt": {
+    "schema_version": 1,
+    "request_id": "080bc691109b4317b14eed54c7b8658e",
+    "admitted": true,
+    "drain_confirmed": true,
+    "exit_code": 0,
+    "timed_out": false,
+    "reason": null,
+    "admission_mode": "large",
+    "memory_profile": "d7a2e8e624ca7a151f7f5c6789911a92d812e426bfb376d0bbcb244259d65fe6",
+    "memory": {
+      "working_set_bytes": 0,
+      "private_bytes": 0,
+      "private_working_set_bytes": 0,
+      "peak_commit_bytes": 3253231616,
+      "peak_working_set_bytes": 2466189312,
+      "process_count": 0,
+      "low_priority_count": 0,
+      "priority_failures": 0,
+      "complete": true,
+      "sampled_at_monotonic": 1899313.4948559,
+      "minimum_available_bytes": 11135778816,
+      "minimum_commit_available_bytes": 32142905344,
+      "priority_failures_total": 0,
+      "successful_samples": 19,
+      "process_observations_total": 74,
+      "low_priority_observations_total": 74,
+      "failed_samples": 0,
+      "final_kernel_peak_confirmed": true
+    },
+    "finished_utc": "2026-12-03T15:59:19.607716+00:00"
   }
 }

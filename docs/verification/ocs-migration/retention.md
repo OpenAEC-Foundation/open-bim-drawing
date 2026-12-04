@@ -49,3 +49,36 @@ Other owners' checkouts were inspected read-only and retained:
 No other owner's branch/worktree, remote ref or build output was removed.
 None of the retained own task branches is classified obsolete while its PR,
 dependency pin, live review runtime or unique material still needs it.
+
+## 4 December update
+
+The audit was repeated after resumption. OCS PR #4146 now has the test-only
+iced API and simulator-scope corrections at 0e7faabcd4aad019db0a32d39609c2e0933908ff. Production
+code and the two ebd7900 library pins are unchanged.
+
+Two superseded own local refs were removed after checking ancestry, registered
+worktrees, script/config pins, PRs and exact remote heads:
+
+- Core `feat/first-floor-plan`, fba669c, is contained in the active core topic.
+- OCS `codex/shared-floor-plan-reference`, f50150bf4, is contained in both the
+  active migration and the retained live-viewer prototype.
+
+Both removals were verified; the original commits remain reachable. Historical
+reports above describe the earlier retention decision, superseded by this update.
+No worktree, compiler cache, prototype branch or remote ref was deleted.
+
+The other owner's IFCCAD `xformop-experiment` branch at 380b8a34 has two commits
+not contained in main, including cbfeefed. It has no registered worktree; its
+unique commits and unverified PR/pin requirements prevent classifying it as
+obsolete. The IFCCAD library root also contains unique modified documentation
+and untracked cadcodec material. All remain untouched, as do the other OCS
+worktrees listed above.
+
+The old local native/worker sessions ended without completion receipts. The
+coordinator safely archived the exact stale normal owner on 4 December and
+verified fresh runner admission/release; this does not establish a historical
+test pass. Keep the existing native cache for the active unmerged OCS PR and
+review feedback. Fresh full Windows/Linux PR CI supplies native qualification;
+the interrupted local root build is not duplicated. The separate release-worker
+check was actually rerun and passed. Free C: space observed during this audit
+was approximately 429.7 GiB; no storage recovery was needed.
