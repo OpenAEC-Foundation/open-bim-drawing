@@ -326,6 +326,7 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
         || source >= s.sources.len()
         || s.objects[object].source.0 != source
         || p["scope"]["source"] != p["scene"]["sources"][source]["id"]
+        || p["scope"]["revision"] != p["scene"]["sources"][source]["revision"]
         || p["scope"]["object"] != p["scene"]["objects"][object]["identity"]
         || p["scope"]["frame"] != p["scene"]["frame_id"]
         || p["scope"]["origin"] != p["scene"]["origin"]
@@ -347,6 +348,29 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
         let declarations = list(&t["declarations"], 256)?;
         if declarations.is_empty() {
             return Err("missing declaration".into());
+        }
+        let applicable: Vec<_> = scoped
+            .iter()
+            .copied()
+            .filter(|&bi| {
+                s.batch(BatchHandle(bi)).is_some_and(|b| {
+                    b.object.0 == object
+                        && b.mesh.0 == mesh
+                        && b.triangles.contains(&ordinal)
+                        && b.participation.project
+                        && t["placement"] == p["scene"]["batches"][bi]["placement"]
+                })
+            })
+            .collect();
+        let mut declared = declarations
+            .iter()
+            .map(index)
+            .collect::<Result<Vec<_>, _>>()?;
+        declared.sort_unstable();
+        let mut applicable = applicable;
+        applicable.sort_unstable();
+        if declared != applicable {
+            return Err("incomplete declaration set".into());
         }
         for b in declarations {
             let bi = index(b)?;
@@ -413,6 +437,31 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
         }
     }
     let candidates = list(&p["candidates"], 4096)?;
+    // Completeness is relative to every nominal edge, never the submitted subset.
+    if p["recovery"]["failure"].is_null() {
+        let spans = if p["input_kind"] == "AnalyticControl" {
+            candidates
+        } else {
+            list(&p["recovery"]["spans"], 4096)?
+        };
+        let unknown = list(&p["recovery"]["unresolved"], 8192)?;
+        for edge in 0..edges.len() {
+            let mut ranges = vec![];
+            for entry in spans.iter().chain(unknown) {
+                if index(&entry["edge"])? == edge {
+                    let range: [f64; 2] = array(&entry["interval"])?;
+                    if range[0] < 0. || range[1] > 1. || range[1] <= range[0] {
+                        return Err("coverage interval".into());
+                    }
+                    ranges.push(range);
+                }
+            }
+            let coverage = normalize(ranges);
+            if coverage.len() != 1 || coverage[0][0] > 1e-12 || coverage[0][1] < 1. - 1e-12 {
+                return Err("incomplete nominal contour coverage".into());
+            }
+        }
+    }
     if p["input_kind"] == "IFCliteContours"
         && p["helper_status"] == "Contours"
         && p["recovery"]["failure"].is_null()
@@ -451,6 +500,28 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
                     return Err("candidate support depth".into());
                 }
             }
+        }
+        let numerical = 256. * f64::EPSILON * ((ends[0][2] + ends[1][2]) * 0.5).abs().max(1.);
+        let mut tied = vec![];
+        for (i, support) in supports.iter().enumerate() {
+            let sr: [f64; 2] = array(&support["interval"])?;
+            if index(&support["edge"])? == edge
+                && sr[0] <= interval[0] + 1e-12
+                && sr[1] >= interval[1] - 1e-12
+            {
+                let sp = endpoints(&support["near"])?;
+                if (0..2).all(|k| {
+                    (lerp(sp, (interval[k] - sr[0]) / (sr[1] - sr[0]))[2] - ends[k][2]).abs()
+                        <= numerical
+                }) {
+                    tied.push(i);
+                }
+            }
+        }
+        let mut declared = refs.iter().map(index).collect::<Result<Vec<_>, _>>()?;
+        declared.sort_unstable();
+        if tied != declared {
+            return Err("incomplete nearest support set".into());
         }
         for other in supports {
             if index(&other["edge"])? != edge {
@@ -647,6 +718,37 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
         }
     }
     let raster_limit = p["expected"]["subpixel"] == true;
+    if raster_limit {
+        let [a, b] = hidden.ok_or("subpixel shadow missing")?;
+        let measured = b > a
+            && b - a < pixel
+            && s.batches.iter().enumerate().any(|(bi, batch)| {
+                if batch.project || !batch.occlude {
+                    return false;
+                }
+                let batch_ref = s.batch(BatchHandle(bi)).unwrap();
+                let mesh = s.mesh(batch_ref.mesh).unwrap();
+                let points: Vec<_> = batch_ref
+                    .triangles
+                    .clone()
+                    .flat_map(|i| cut::triangle(&r, &batch_ref, &mesh, i))
+                    .collect();
+                let low = |k| points.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min);
+                let high = |k| {
+                    points
+                        .iter()
+                        .map(|p| p[k])
+                        .fold(f64::NEG_INFINITY, f64::max)
+                };
+                (low(0) - a).abs() < 1e-12
+                    && (high(0) - b).abs() < 1e-12
+                    && low(1) < 0.
+                    && high(1) > 0.
+            });
+        if !measured {
+            return Err("unmeasured subpixel exception".into());
+        }
+    }
     let geometry_qualified = hidden.is_none_or(|[a, b]| b - a > 50. * pixel && 0.25 > 10. * bias);
     let matches = tokens && outside_bands <= 1e-9;
     Ok(
@@ -683,6 +785,47 @@ fn missing_certified_candidates_cannot_be_accepted_as_empty() {
         run(&p).is_err(),
         "a dropped recovered span is not qualified empty output"
     );
+}
+
+#[test]
+fn partial_recovery_cannot_remove_its_own_expected_domain() {
+    let mut p = control();
+    p["input_kind"] = json!("IFCliteContours");
+    p["helper_status"] = json!("Contours");
+    p["candidates"].as_array_mut().unwrap().pop();
+    p["recovery"]["spans"] = p["candidates"].clone();
+    assert!(
+        run(&p).is_err(),
+        "one absent nominal interval is incomplete recovery"
+    );
+}
+
+#[test]
+fn exact_source_revision_is_required() {
+    let mut p = control();
+    p["scope"]["revision"] = json!("wrong-revision");
+    assert!(run(&p).is_err());
+}
+#[test]
+fn complete_delivery_declarations_are_required() {
+    let mut p = control();
+    let duplicate = p["scene"]["batches"][0].clone();
+    p["scene"]["batches"]
+        .as_array_mut()
+        .unwrap()
+        .push(duplicate);
+    p["scope"]["batches"] = json!([0, 2]);
+    assert!(run(&p).is_err(), "duplicate declaration must be retained");
+}
+#[test]
+fn complete_nearest_ties_are_required() {
+    let mut p = control();
+    let support = p["recovery"]["supports"][0].clone();
+    p["recovery"]["supports"]
+        .as_array_mut()
+        .unwrap()
+        .push(support);
+    assert!(run(&p).is_err(), "all tied nearest slots must survive");
 }
 #[test]
 fn subdivision_cannot_relax_visibility_acceptance() {
@@ -742,7 +885,10 @@ fn original_scene_occluders_and_support_slots_survive() {
 fn subpixel_occluder_is_a_recorded_raster_limit() {
     let mut p = control();
     p["expected"]["subpixel"] = json!(true);
-    assert_eq!(run(&p).unwrap()["status"], "RasterLimit");
+    assert!(
+        run(&p).is_err(),
+        "broad occluder cannot claim the subpixel exception"
+    );
 }
 #[test]
 fn packet_preserves_nonzero_view_origin_and_applies_placement_once() {
@@ -795,9 +941,15 @@ fn run_generated_packets() {
         assert_eq!(packet["run_id"], manifest["run_id"]);
         assert_eq!(packet["freeze_digest"], manifest["freeze_digest"]);
         assert_ne!(packet["input_kind"], "AnalyticControl");
-        rows.push(evaluate(&bytes).unwrap_or_else(|e| panic!("{}: {e}", name)));
+        let mut row = evaluate(&bytes).unwrap_or_else(|e| panic!("{}: {e}", name));
+        // Core deliberately has no hashing dependency. Retain the exact evaluated
+        // UTF-8 bytes so the external SHA256 verifier binds results to its inputs.
+        row["input_packet_utf8"] = json!(String::from_utf8(bytes).unwrap());
+        rows.push(row);
     }
     let output = directory.join("consumer");
     std::fs::create_dir(&output).unwrap();
-    std::fs::write(output.join("result.json"),serde_json::to_vec_pretty(&json!({"schema":"contour-support-visibility-v1","run_id":manifest["run_id"],"freeze_digest":manifest["freeze_digest"],"cases":rows})).unwrap()).unwrap();
+    let result = serde_json::to_vec_pretty(&json!({"schema":"contour-support-visibility-v1","run_id":manifest["run_id"],"freeze_digest":manifest["freeze_digest"],"cases":rows})).unwrap();
+    assert!(result.len() <= 8 * 1024 * 1024, "bounded consumer result");
+    std::fs::write(output.join("result.json"), result).unwrap();
 }

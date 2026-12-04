@@ -59,6 +59,20 @@ pub(super) fn case_packet(case: &fixtures::Case, run: &str) -> Value {
                 })
             })
     });
+    let measured = !recovery.supports.is_empty() && recovery.failure.is_none();
+    let certificate_measurement = measured.then_some(certificate);
+    let uv_error = measured.then(|| {
+        recovery
+            .supports
+            .iter()
+            .map(|s| s.residual)
+            .fold(0., f64::max)
+    });
+    let nominal_rings = match case.id.as_str() {
+        "ring-hole" => Some(super::super::fixtures::ring().expected),
+        "real-1mm-gap" => Some(super::super::fixtures::gap().expected),
+        _ => None,
+    };
     let unresolved: Vec<_> = recovery
         .unresolved
         .iter()
@@ -91,10 +105,12 @@ pub(super) fn case_packet(case: &fixtures::Case, run: &str) -> Value {
         "view":{"origin":case.view.frame.origin_metres,"depth":case.view.depth_metres},"helper_status":helper,"rings":rings,"edges":actual_edges,
         "scope":{"source":persistent(&c.source.identity),"revision":c.source.revision,"object":identity(&c.object),"source_handle":c.scope.source.0,"object_handle":c.scope.object.0,"batches":c.scope.batches.iter().map(|b|b.0).collect::<Vec<_>>(),"frame":persistent(&c.frame.coordinate_system),"origin":c.frame.origin_metres},
         "triangles":c.triangles.iter().map(|t|json!({"points":t.points,"mesh":t.origin.mesh.0,"ordinal":t.origin.ordinal,"placement":placement(&t.origin.placement),"declarations":t.origin.declarations.iter().map(|b|b.0).collect::<Vec<_>>()})).collect::<Vec<_>>(),
-        "recovery":{"failure":failure,"unresolved":unresolved,"spans":spans,"supports":supports,"certificate_valid":certificate,"oracle_depth_error":depth_error,"uv_error":recovery.supports.iter().map(|s|s.residual).fold(0.,f64::max),"pair_checks":recovery.pairs,"depth_pair_checks":recovery.crossings,"source_triangles":c.triangles.len(),"helper_triangles":c.helper.len(),"conversion_error":c.conversion},
+        "recovery":{"failure":failure,"unresolved":unresolved,"spans":spans,"supports":supports,"certificate_valid":certificate_measurement,"oracle_depth_error":depth_error,"uv_error":uv_error,"pair_checks":recovery.pairs,"depth_pair_checks":recovery.crossings,"source_triangles":c.triangles.len(),"helper_triangles":c.helper.len(),"conversion_error":c.conversion},
         "candidates":candidates,"expected":{"hidden_x":case.hidden,"subpixel":case.subpixel,
             "helper_status":if case.direct.is_some() || case.id=="box-clipped-no-caps" {"Empty"} else {"Contours"},
-            "recovery":if case.id=="near-edge-on-control" {"Unresolved"} else if case.id=="box-clipped-no-caps" {"NoContour"} else {"Complete"}},"source_fidelity":source_fidelity})
+            "recovery":if case.id=="near-edge-on-control" {"Unresolved"} else if case.id=="box-clipped-no-caps" {"NoContour"} else {"Complete"},"failure":null,
+            "unresolved_reasons":if case.id=="near-edge-on-control" {vec!["ill-conditioned projected surface"]} else {vec![]},
+            "nominal_rings":nominal_rings},"source_fidelity":source_fidelity})
 }
 #[test]
 fn packet_preserves_nonzero_view_origin_and_applies_placement_once() {
@@ -136,4 +152,18 @@ fn faithful_mapping_does_not_claim_ifc_accuracy() {
             .unwrap()
             < 0.1
     );
+}
+
+#[test]
+fn uncomputed_support_is_not_a_zero_error_certificate() {
+    for case in fixtures::cases().iter().filter(|c| {
+        matches!(
+            c.id.as_str(),
+            "near-edge-on-control" | "box-clipped-no-caps"
+        )
+    }) {
+        let p = case_packet(case, "uncomputed");
+        assert!(p["recovery"]["certificate_valid"].is_null());
+        assert!(p["recovery"]["uv_error"].is_null());
+    }
 }

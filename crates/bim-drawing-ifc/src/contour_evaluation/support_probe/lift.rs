@@ -402,7 +402,9 @@ pub(super) fn recover_edges(
                     let s = &report.supports[i];
                     let delta = (support_at(s, mid)[2] - depth).abs();
                     (delta > numerical && delta <= s.depth_error + near.depth_error + numerical)
-                        || (s.residual > 1e-12 && delta > EPS_DEPTH && i != nearest)
+                        || ((s.residual > 1e-12 || near.residual > 1e-12)
+                            && delta > numerical
+                            && i != nearest)
                 });
                 if uncertain {
                     report.unresolved.push(Unresolved {
@@ -544,6 +546,29 @@ fn nearby_support_does_not_win_by_tolerance() {
     );
     assert!(r.spans.is_empty());
     assert!(!r.unresolved.is_empty());
+}
+
+#[test]
+fn measured_conversion_cannot_promote_an_outside_front_face() {
+    for front_first in [false, true] {
+        let mut scene = fixtures::Scene::ramp();
+        let back = [0., 0., 1., 2., 0., 1., 0., 2., 1.];
+        let front = [0., 1e-8, 3., 2., 1e-8, 3., 0., 1.50000003, 3.];
+        scene.positions[0] = if front_first {
+            [front.as_slice(), back.as_slice()].concat()
+        } else {
+            [back.as_slice(), front.as_slice()].concat()
+        };
+        scene.indices[0] = vec![0, 1, 2, 3, 4, 5];
+        let c = cat(&scene);
+        assert!(c.uv_error > 2.9e-8 && c.uv_error < 3.1e-8);
+        let r = recover_edges(&c, &[[[0.1, 0.], [0.9, 0.]]], &ProbeLimits::default());
+        assert!(
+            r.spans.is_empty(),
+            "nearby corrected front cannot displace exact depth3 support"
+        );
+        assert!(!r.unresolved.is_empty());
+    }
 }
 #[test]
 fn near_edge_on_refuses_uncertifiable_depth() {
