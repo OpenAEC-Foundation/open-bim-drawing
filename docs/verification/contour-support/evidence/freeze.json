@@ -1,16 +1,16 @@
 {
   "schema": "contour-support-freeze-v1",
-  "run_id": "c836d4a5-a5c9-443b-968f-347e20a40013",
-  "created_utc": "2026-12-04T15:13:53.417639+00:00",
+  "run_id": "fee82d53-dcd0-4050-9399-8a18f16daaa5",
+  "created_utc": "2026-12-04T15:24:46.528047+00:00",
   "root": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan",
-  "revision": "c45c3022d7c711e940bf5d7ef872931e3336f52c",
+  "revision": "1c53a3c8361904e08ae0580c7360d1775db1d6ad",
   "inputs": {
     "Cargo.lock": "4874cec3e85e6019b2862cc85ef588a5c8395367d4c999918e92cf8842adfc54",
     "Cargo.toml": "2bc28e84981e14ea3b711464dbc946829693f15b2fcb9b8f3fd48ccd09381d06",
     "crates/bim-drawing/build.rs": "d02dcb43b0cdd37eed6bcff56e77b12169fa2e994d817b4fb20ca388d3ca842d",
     "crates/bim-drawing/Cargo.toml": "42c5e693adb4458d4f5e958a8ccdc40c385d37c7794f764f00583e41d3224ce7",
     "crates/bim-drawing/src/engine/consolidate.rs": "69ba9614a6ea65b0a24c289d4b6e11e3d9de1458468d1ebdc182e50773cfc92d",
-    "crates/bim-drawing/src/engine/contour_visibility_probe.rs": "a1fd331bdd92ea813b39cb077fa76a0d5115e68d0074468f050ef3968c45d274",
+    "crates/bim-drawing/src/engine/contour_visibility_probe.rs": "8f3501402d664d2711ba6f9f891f92bbcfd08f2fb8a9112b550da529088cb7a9",
     "crates/bim-drawing/src/engine/cut.rs": "f9dd7cd70995d21879272a79d177d04187f2e921a8c95ea095cc51dcc3986982",
     "crates/bim-drawing/src/engine/edges.rs": "be65bf6a911a73ea083571a33e3ee4d10683e1cca32bacd9640be010fccbd06b",
     "crates/bim-drawing/src/engine/legacy_ocs/kernel.rs": "19572f3d49cd37f7a11702da70436412958529ae998bacb6b078dc56bb0b0227",
@@ -40,9 +40,9 @@
     "crates/bim-drawing-ifc/src/contour_evaluation/report.rs": "d3e2aea9740f8d02e388c841037e51aeefe442aed1973af79622d0258f485a88",
     "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/catalogue.rs": "463cb387090ab6b3cd3cc925292610616d9bb8388083ac531801f687520f50d1",
     "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/fixtures.rs": "bb3a36cd9e045f62d54439ecdc9f2e1c49e1afca8f76f9c3907a79eb988c2bf0",
-    "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/lift.rs": "855dd557590699fffa74495fe1b1a7ad119befa5ece56b70c08d45e610a42762",
+    "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/lift.rs": "c42ebc7fd620da70830f1e9d519c15d0923f2c64baf9e16d6b0d34089479066a",
     "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/mod.rs": "d57d8592b3767a79fff9e04cf05db82615a262db8f6156549130ac9b3851d436",
-    "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/packet.rs": "e0834a44f400a3a5129099074ec302f762e5d697e2a1d79d3dc6731100061f1f",
+    "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/packet.rs": "7d523b30cf2f4d0f56f3bcdf9f39a58e6a8b5dd217c056327ccaa8f8d5571e26",
     "crates/bim-drawing-ifc/src/contour_evaluation/support_probe/report.rs": "db308ea01449f6f04d88b8888a3124e105b024c79fb7b19fe69d32310a2fdb74",
     "crates/bim-drawing-ifc/src/lib.rs": "26d45059e1141224aa331c78c67378a5cbc9b82b17ea92efe984b8dabeb34ed2",
     "crates/bim-drawing-ifc/src/load.rs": "27fc4dc381f376de754eee4f2bb72ca12a9194da2376a1848010c3895b6864f2",
@@ -61,9 +61,35 @@
     "crates/bim-drawing-ifc/tests/loading.rs": "54c5c4172a25932200bc521298f36f92bae6dfdc427444f65cf632424edd69e5",
     "crates/bim-drawing-ifc/tests/selection.rs": "f8d2aecdfd12fd9d83e6f514b1f42430e8452efc5d3b685003d0e924610663bc",
     "crates/bim-drawing-ifc/tests/support/mod.rs": "f2a4c0cce130ca378eceb14227e504ea2b758961a162abc23f1c1af528b25bf7",
-    "tools/test_verify_contour_support_probe.py": "263d517b754a56814144e1f028da25a4abc92dcd5849efc2e521f408c19ee57f",
-    "tools/verify_contour_support_probe.py": "a51ceda096b869cf8421c61b4f4a4283674697c0eed40073217d74bf0d57e5b5"
+    "tools/test_verify_contour_support_probe.py": "8fbd334041a19b599ea2fb75a0e2be229e43dd267252080d80eea1e563a75fde",
+    "tools/verify_contour_support_probe.py": "1febae71dbda305408691205d68d5b781fbc369b93f2d770e757adb897957bfc"
   },
+  "case_ids": [
+    "box-clipped-no-caps",
+    "box-whole-band",
+    "coplanar-contact",
+    "crossing",
+    "edge-on-control",
+    "equal-id-two-sources",
+    "horizontal-cylinder-24",
+    "ifc-millimetre-walls-40",
+    "ifc-placed-walls-40",
+    "ifc-placed-walls-41",
+    "ifc-wall-with-opening-41",
+    "mm-rebased",
+    "near-edge-on-control",
+    "occluder",
+    "ramp",
+    "ramp-clipped",
+    "real-1mm-gap",
+    "repeated-placements",
+    "ring-hole",
+    "roof-interior-ridge",
+    "self-occluder",
+    "stacked-surfaces",
+    "subpixel-occluder",
+    "tied-surfaces"
+  ],
   "invocations": {
     "producer": {
       "cwd": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan",
@@ -80,7 +106,7 @@
         "--exact",
         "--test-threads=1"
       ],
-      "receipt": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\compat-runs\\support-probe-b.producer.json"
+      "receipt": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\compat-runs\\support-probe-c.producer.json"
     },
     "consumer": {
       "cwd": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan",
@@ -97,7 +123,7 @@
         "--exact",
         "--test-threads=1"
       ],
-      "receipt": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\compat-runs\\support-probe-b.consumer.json"
+      "receipt": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\compat-runs\\support-probe-c.consumer.json"
     }
   }
 }

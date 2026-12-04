@@ -176,16 +176,19 @@
     ]
   ],
   "expected": {
+    "failure": null,
     "helper_status": "Contours",
     "hidden_x": null,
+    "nominal_rings": null,
     "recovery": "Complete",
-    "subpixel": false
+    "subpixel": false,
+    "unresolved_reasons": []
   },
-  "freeze_digest": "a9eaf4d1f66b9c811588485791bf69efa061662b6f437b3fe65241bbd0b6e18e",
+  "freeze_digest": "a046b4baf82d171a867b81d15162baeab4f09ec6bb1f36824367e6e2b6b3bad4",
   "helper_status": "Contours",
   "id": "roof-interior-ridge",
   "ifclite": "30.0.0",
-  "indicative_elapsed_ms": 0.4401,
+  "indicative_elapsed_ms": 0.4185,
   "input_kind": "IFCliteContours",
   "mode": "WholeObject",
   "recovery": {
@@ -710,7 +713,7 @@
       ]
     ]
   ],
-  "run_id": "c836d4a5-a5c9-443b-968f-347e20a40013",
+  "run_id": "fee82d53-dcd0-4050-9399-8a18f16daaa5",
   "scene": {
     "batches": [
       {

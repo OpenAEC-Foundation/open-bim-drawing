@@ -10,7 +10,7 @@ No production backend, public input/output contract, OCS dependency or frozen
 
 ## What was executed
 
-Code revision `c45c3022d7c711e940bf5d7ef872931e3336f52c`, based on
+Code revision `1c53a3c8361904e08ae0580c7360d1775db1d6ad`, based on
 `83f3fe797e7acb3021bafd9735d5ca33e91cae51`; IFClite 30.0.0 from the existing
 Cargo.lock, test-only serde_json 1.0.154. The dependency implementation is called,
 not copied. Package version alone does not establish equivalence with another fork.
@@ -25,13 +25,21 @@ the original scene, checks the certificates and invokes the real private
 including self-occluders. Private support slots are test bookkeeping, not public
 attribution kinds or persistent line identities.
 
-Frozen run **B**, UUID `c836d4a5-a5c9-443b-968f-347e20a40013`, contains 24 cases.
+Here, the original scene means the **probe fixture scene**. Synthetic cases retain
+multiple objects and occluders. The four IFC cases adapt #10's already prepared
+per-object mesh fixture; they do not replay all sibling objects/occluders from the
+original IFC file. Full-file IFC occlusion is therefore not qualified by them.
+
+Frozen run **C**, UUID `fee82d53-dcd0-4050-9399-8a18f16daaa5`, contains 24 cases.
 Both runner invocations were admitted, exited 0 and confirmed Job drain. Source
 and packet hashes were checked before/after consumption; the separate acceptance
 step succeeded. The [archive](evidence/) retains all 24 bounded packets (less than
 1 MiB altogether), manifest, freeze, actual consumer results, runner receipts and
-the [producer measurements](evidence/producer-report.md). The freeze records
-actual requested argv/cwd. Runner receipts do not themselves attest argv/cwd.
+the [producer measurements](evidence/producer-report.md). The freeze records the fixed case roster and
+actual requested argv/cwd. Each consumer row retains the exact evaluated packet
+UTF-8 bytes; acceptance hashes these against the manifest and checks schema and
+per-row run identity. A smaller roster or post-consumption packet replacement
+cannot reuse earlier results. Runner receipts do not themselves attest argv/cwd.
 Historical absolute paths in these records identify the original execution;
 copying the archive is not a new successful execution.
 
@@ -45,9 +53,9 @@ copying the archive is not a new successful execution.
 | Exact edge-on control | Helper `Empty`; direct lifting yields a depth range; consumer `NotAttempted` | Isolated lifting mathematics only |
 | Near-edge-on control | Helper `Empty`; explicit unresolved interval; consumer `NotAttempted` | No arbitrary nearest-depth choice |
 
-The ordinary unit/integration suite passes **143 tests, 4 ignored**. The two
+The ordinary unit/integration suite passes **149 tests, 4 ignored**. The two
 ignored probe stages were then run explicitly and each passed. Strict all-target
-Clippy, formatting, diff checks and all 3 Python integrity tests pass. Relevant
+Clippy, formatting, diff checks and all 10 Python integrity tests pass. Relevant
 receipts are in [evidence/gates](evidence/gates/). No OCS or Suite build was needed.
 
 For supported intervals the maximum independent depth error is
