@@ -1,4 +1,5 @@
 //! Bounded experiment only. No production provider, contour depth or region claim.
+mod baseline;
 mod compare;
 mod fixtures;
 mod ifc_cases;
