@@ -153,3 +153,20 @@ No other task's worktree, branch, cache or runtime is removed. The plan's own
 temporary renderer, PNGs, briefs and ledger are deleted only after their useful
 decisions and selected evidence are preserved in this record and the review is
 resolved. Compiler logs are not committed; bounded run JSON/SVG/receipts are.
+
+## Integration record
+
+Source and final evidence were fast-forward integrated in root `main` and pushed
+as `38937ae457b160e3e2402ea766ace8a23da314fb`; `ls-remote` confirmed that exact
+remote main. This final record changes documentation only; the verified source
+bytes are reused, with no new consumer or compiler configuration.
+
+Issues #2, #8, #11, #12 and #19 were updated with immutable report links and
+case-specific findings, then read back; all remain open. Completed #10 remains
+the first experiment's record. Own task commits are reachable from main and no
+consumer pins this disposable branch. The final cleanup detaches the retained
+worktree and deletes only `contour-support-probe`; unique explainers, consumer
+sources/pins and the existing core cache for the next #2/#12 contour-candidate
+qualification are retained. The final run C and receipts remain bounded local
+verification evidence; superseded run A/B payloads and this plan's renderer/
+temporary workspace are removed after the exact-path check.
