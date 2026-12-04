@@ -1,0 +1,103 @@
+{
+  "files": [
+    {
+      "name": "ramp.json",
+      "sha256": "3f992193c0136ae98ba43ded580350170a4c9779819960bc35e6f1cda279403c"
+    },
+    {
+      "name": "crossing.json",
+      "sha256": "baf793b864baa8fba8cdfd5ff6cd210fffe4977597b679f4a62d8f758b38ad0d"
+    },
+    {
+      "name": "occluder.json",
+      "sha256": "8181c4b77bcc86a65002265e57438bfed82ba6b38a881ea314d237e7e400bef1"
+    },
+    {
+      "name": "self-occluder.json",
+      "sha256": "d8dd10bddd40d4fc90a1b6f6d1ad40c6cf4e2a82d06e61327537befbd9c5395b"
+    },
+    {
+      "name": "subpixel-occluder.json",
+      "sha256": "2b2f54df069e016cd06001c5fc306faeadfcfecdb0d07453c1f85cfa1f2c44ca"
+    },
+    {
+      "name": "tied-surfaces.json",
+      "sha256": "cb83fe0c43a0ada441a6b6dd41e783619df2f48003c9ef9e11dde9abdf83cdb6"
+    },
+    {
+      "name": "stacked-surfaces.json",
+      "sha256": "8f123bfe6009b954b5b9b41cb0c1c36d6d8d823f87ae5c1e9ec9a41b4b709436"
+    },
+    {
+      "name": "horizontal-cylinder-24.json",
+      "sha256": "27479d57fe21b611c623ce03bc7d0e466c7e3416dee2258d9753e7b0049e6775"
+    },
+    {
+      "name": "ring-hole.json",
+      "sha256": "e9350dd55e0542ab51269998e93f2fff0e6c111d58bea1b7d25faae994ced82c"
+    },
+    {
+      "name": "real-1mm-gap.json",
+      "sha256": "c78209a0d3a7f65c8e1b98d62ef52a8637ba5bb1bcdd0082eb6a02b31a562188"
+    },
+    {
+      "name": "roof-interior-ridge.json",
+      "sha256": "affa7db15c5b8c9d2161210e25b3d5735e398fa190c56bd8c82f0674f6ad0976"
+    },
+    {
+      "name": "ramp-clipped.json",
+      "sha256": "35e0352b2d96a2b4a7da5ec1c0685762428d3b573781ab5ca862d3ef493df8f2"
+    },
+    {
+      "name": "box-whole-band.json",
+      "sha256": "63c584412fcc7d20845b8b49b821806c9768e0dc157819093642c80b326beb1f"
+    },
+    {
+      "name": "box-clipped-no-caps.json",
+      "sha256": "07e8d754ec448a038e968ae869e20429971683deac2d9610780c3e1b749669cb"
+    },
+    {
+      "name": "coplanar-contact.json",
+      "sha256": "2221d569af5aa86e671cee5b5b154af8e019f6ab5ee532155ec77fcf14b619a4"
+    },
+    {
+      "name": "edge-on-control.json",
+      "sha256": "65d928cacd79f9e4732e66b649c5c639b7a2334945091f49406dd5f53108dfa6"
+    },
+    {
+      "name": "near-edge-on-control.json",
+      "sha256": "abbdd5b0cb76696513b3d70c36662b385fb5ea721153210a12af7c9e9e9115c8"
+    },
+    {
+      "name": "mm-rebased.json",
+      "sha256": "f59d3f246f69f884737260ff20f89b863ce20c99dcb87d641a8c6cd9dead31cc"
+    },
+    {
+      "name": "repeated-placements.json",
+      "sha256": "d8967863528ceae05ef8c73edb564a243adb6d20e98f24773e9ec1e2d97a5bac"
+    },
+    {
+      "name": "equal-id-two-sources.json",
+      "sha256": "182ff823b4457f07c828055ab7311a674ae158158b73ef9e8cf8bb2b406e8273"
+    },
+    {
+      "name": "ifc-placed-walls-40.json",
+      "sha256": "7e715c808e9f23fffe060458ccc1443e84d060c1da17380fb8021ce2c65fe2e7"
+    },
+    {
+      "name": "ifc-placed-walls-41.json",
+      "sha256": "93306d3a42c1bd1d31c0df0d04678568ce7f19d2bbb0491f3a5db9cbe93f3cda"
+    },
+    {
+      "name": "ifc-millimetre-walls-40.json",
+      "sha256": "6ddaa6fa76223fb38c108c25b77708523cda877ef6fcbb2b25e1f6dc93ea1219"
+    },
+    {
+      "name": "ifc-wall-with-opening-41.json",
+      "sha256": "c3064a7094a3f21d68c1cab4deb7672e25cb3b9ee4cdd6291a9cef86aa32ae90"
+    }
+  ],
+  "freeze_digest": "a9eaf4d1f66b9c811588485791bf69efa061662b6f437b3fe65241bbd0b6e18e",
+  "run_id": "c836d4a5-a5c9-443b-968f-347e20a40013",
+  "schema": "contour-support-manifest-v1"
+}
