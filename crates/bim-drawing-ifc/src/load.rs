@@ -1,0 +1,277 @@
+use crate::{
+    admission::{check_step_envelope, error},
+    *,
+};
+use ifc_lite_processing::{process, ProcessingRequest};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+pub(crate) fn validate_buffers(positions: &[f32], indices: &[u32]) -> Result<(), IfcLoadError> {
+    if !positions.len().is_multiple_of(3)
+        || !indices.len().is_multiple_of(3)
+        || positions.iter().any(|v| !v.is_finite())
+        || indices.iter().any(|i| *i as usize >= positions.len() / 3)
+    {
+        return Err(error(
+            "ifc.invalid_geometry",
+            "Malformed or nonfinite mesh buffers",
+        ));
+    }
+    Ok(())
+}
+#[cfg(test)]
+pub(crate) fn validate_backend(
+    unit_refusal: Option<u32>,
+    stats: &ifc_lite_processing::ProcessingStats,
+) -> Result<(), IfcLoadError> {
+    validate_backend_with_csg_policy(unit_refusal, stats, IfcCsgFailurePolicy::Reject)
+}
+pub(crate) fn validate_backend_with_csg_policy(
+    unit_refusal: Option<u32>,
+    stats: &ifc_lite_processing::ProcessingStats,
+    policy: IfcCsgFailurePolicy,
+) -> Result<(), IfcLoadError> {
+    if unit_refusal.is_some() {
+        return Err(error(
+            "ifc.invalid_units",
+            format!("Backend refused length unit {unit_refusal:?}; {stats:?}"),
+        ));
+    }
+    if stats.refused_input_elements > 0
+        || (policy == IfcCsgFailurePolicy::Reject
+            && (stats.total_csg_failures > 0 || stats.products_with_failures > 0))
+    {
+        return Err(error(
+            "ifc.geometry_failed",
+            format!("Backend reported geometry failures: {stats:?}"),
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn backend_diagnostics(
+    stats: &ifc_lite_processing::ProcessingStats,
+) -> Vec<IfcDiagnostic> {
+    let mut warnings = vec![];
+    if stats.refused_prepass_records > 0 {
+        warnings.push(IfcDiagnostic {
+            code: "ifc.prepass_refused",
+            message: format!(
+                "{} prepass records refused; {stats:?}",
+                stats.refused_prepass_records
+            ),
+            object_step_id: None,
+        });
+    }
+    let geometry_loss = stats.degenerate_triangles_dropped > 0
+        || stats.geometry_diagnostics.as_ref().is_some_and(|d| {
+            d.total_unsupported_items > 0
+                || d.total_budget_refusals > 0
+                || d.oversized_ref_drops > 0
+        });
+    if geometry_loss || stats.geometry_diagnostics.is_some() {
+        warnings.push(IfcDiagnostic {
+            code: if geometry_loss {
+                "ifc.geometry_loss"
+            } else {
+                "ifc.geometry_diagnostics"
+            },
+            message: format!("Geometry backend diagnostics: {stats:?}"),
+            object_step_id: None,
+        });
+    }
+    warnings
+}
+
+/// Load with strict rejection of reported CSG failures.
+pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_with_csg_policy(bytes, options, IfcCsgFailurePolicy::Reject)
+}
+/// Explicitly retain backend-returned geometry after reported CSG failures.
+/// Warn does not repair geometry; callers must surface the returned diagnostics.
+/// Invalid STEP, units, refused inputs and malformed buffers remain errors.
+pub fn load_ifc_with_csg_policy(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policy: IfcCsgFailurePolicy,
+) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_with_policy(
+        bytes,
+        options,
+        IfcLoadPolicy {
+            csg_failures: policy,
+            ..Default::default()
+        },
+    )
+}
+/// Explicit opt-in load policies. Callers must surface returned diagnostics;
+/// these policies do not repair geometry or restore ambiguous persistent IDs.
+pub fn load_ifc_with_policy(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policies: IfcLoadPolicy,
+) -> Result<IfcLoadReport, IfcLoadError> {
+    let policy = policies.csg_failures;
+    let source = &options.source;
+    if [&source.identity, &source.coordinate_system]
+        .iter()
+        .any(|id| id.scheme.is_empty() || id.value.is_empty())
+    {
+        return Err(error("ifc.invalid_source", "Empty source/frame identity"));
+    }
+    let content = check_step_envelope(bytes)?;
+    let request = ProcessingRequest::full_pass().instancing(false);
+    #[cfg(test)]
+    crate::BACKEND_PASSES.with(|n| n.set(n.get() + 1));
+    #[cfg(not(target_arch = "wasm32"))]
+    let result = ifc_lite_processing::run_on_geometry_pool(|| process(content, &request, &mut ()))
+        .map_err(|e| error("ifc.geometry_failed", e.to_string()))?;
+    #[cfg(target_arch = "wasm32")]
+    let result = process(content, &request, &mut ());
+    validate_backend_with_csg_policy(result.metadata.length_unit_refused, &result.stats, policy)?;
+    let mut diagnostics = backend_diagnostics(&result.stats);
+    if policy == IfcCsgFailurePolicy::Warn
+        && (result.stats.total_csg_failures > 0 || result.stats.products_with_failures > 0)
+    {
+        diagnostics.push(IfcDiagnostic {
+            code: "ifc.csg_fallback",
+            message: format!("IFClite reported {} CSG failures affecting {} products. Returned geometry was retained and may be inaccurate.", result.stats.total_csg_failures, result.stats.products_with_failures),
+            object_step_id: None,
+        });
+        if let Some(details) = &result.stats.geometry_diagnostics {
+            for host in details.worst_hosts.iter().filter(|h| h.csg_failures > 0) {
+                diagnostics.push(IfcDiagnostic {
+                    code: "ifc.csg_object",
+                    message: format!(
+                        "{} #{}: {} CSG failures ({}). Check openings and boundaries.",
+                        host.ifc_type,
+                        host.product_id,
+                        host.csg_failures,
+                        host.first_failure_label.as_deref().unwrap_or("unspecified")
+                    ),
+                    object_step_id: Some(host.product_id),
+                });
+            }
+        }
+    }
+    let anchor = result.frame.to_world([0.; 3]);
+    let world = result.frame.world_mapper();
+    if anchor.iter().any(|p| !p.is_finite()) {
+        return Err(error("ifc.invalid_geometry", "Nonfinite frame"));
+    }
+    let scale = result.metadata.length_unit_scale.unwrap_or(1.);
+    if !scale.is_finite() || scale <= 0. {
+        return Err(error("ifc.invalid_units", "Invalid length scale"));
+    }
+    let building_z = result
+        .building_transform
+        .as_ref()
+        .and_then(|m| m.get(14))
+        .copied()
+        .unwrap_or(0.);
+    let (project, storeys, ambiguous_global_ids) =
+        crate::storeys::read_project_and_storeys(content, scale, building_z);
+    if !ambiguous_global_ids.is_empty() {
+        if policies.object_identity == IfcIdentityPolicy::RejectAmbiguous {
+            return Err(error("ifc.invalid_source", "Duplicate GlobalId"));
+        }
+        diagnostics.push(IfcDiagnostic {
+            code: "ifc.ambiguous_identity",
+            message: format!("{} duplicate GlobalIds in the source; affected drawable objects use snapshot-local projection identities", ambiguous_global_ids.len()),
+            object_step_id: None,
+        });
+    }
+    let mut objects = BTreeMap::<u32, IfcObjectMetadata>::new();
+    let mut converted = vec![];
+    let mut decoder = ifc_lite_core::EntityDecoder::new(content);
+    for mesh in result.meshes {
+        if matches!(
+            mesh.ifc_type.to_ascii_uppercase().as_str(),
+            "IFCSPACE"
+                | "IFCSPATIALZONE"
+                | "IFCOPENINGELEMENT"
+                | "IFCOPENINGSTANDARDCASE"
+                | "IFCVOIDINGFEATURE"
+                | "IFCVIRTUALELEMENT"
+        ) {
+            continue;
+        }
+        validate_buffers(&mesh.positions, &mesh.indices)?;
+        if mesh.indices.is_empty() {
+            continue;
+        }
+        let mut positions = Vec::with_capacity(mesh.positions.len());
+        let mut bounds = Bounds3 {
+            min_metres: [f64::INFINITY; 3],
+            max_metres: [f64::NEG_INFINITY; 3],
+        };
+        for point in mesh.positions.as_chunks::<3>().0 {
+            let p = world(std::array::from_fn(|k| point[k] as f64 + mesh.origin[k]));
+            for k in 0..3 {
+                let v = (p[k] - anchor[k]) as f32;
+                if !v.is_finite() {
+                    return Err(error(
+                        "ifc.invalid_geometry",
+                        "Nonfinite evaluated position",
+                    ));
+                }
+                positions.push(v);
+                bounds.min_metres[k] = bounds.min_metres[k].min(v as f64);
+                bounds.max_metres[k] = bounds.max_metres[k].max(v as f64);
+            }
+        }
+        let object = objects
+            .entry(mesh.express_id)
+            .or_insert_with(|| IfcObjectMetadata {
+                step_id: mesh.express_id,
+                global_id: mesh
+                    .global_id
+                    .as_deref()
+                    .and_then(crate::storeys::global_id)
+                    .or_else(|| {
+                        decoder
+                            .decode_by_id(mesh.express_id)
+                            .ok()
+                            .and_then(|e| e.get_string(0).and_then(crate::storeys::global_id))
+                    }),
+                ifc_type: mesh.ifc_type.to_ascii_uppercase(),
+                bounds_local_metres: None,
+            });
+        if let Some(old) = &mut object.bounds_local_metres {
+            for k in 0..3 {
+                old.min_metres[k] = old.min_metres[k].min(bounds.min_metres[k]);
+                old.max_metres[k] = old.max_metres[k].max(bounds.max_metres[k]);
+            }
+        } else {
+            object.bounds_local_metres = Some(bounds);
+        }
+        converted.push((mesh.express_id, positions, mesh.indices));
+    }
+    let object_handles: BTreeMap<_, _> =
+        objects.keys().enumerate().map(|(i, id)| (*id, i)).collect();
+    let meshes = converted
+        .into_iter()
+        .map(|(id, positions, indices)| IfcMesh {
+            object: object_handles[&id],
+            positions,
+            indices,
+        })
+        .collect();
+    let revision = Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    Ok(IfcLoadReport {
+        model: PreparedIfc {
+            meshes,
+            objects: objects.into_values().collect(),
+            storeys,
+            anchor,
+            revision,
+            project,
+            source: source.clone(),
+            csg_failure_policy: policy,
+            ambiguous_global_ids,
+        },
+        diagnostics,
+    })
+}

@@ -1,0 +1,10 @@
+*.rs text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+docs/verification/adapters/*-declaration.txt -text
+docs/provenance/sources/* -text
+
+# Frozen IFC bytes are source-revision evidence.
+*.ifc -text

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "consumer": "suite",
+  "base_sha": "50bae3d24f4df55fe47ed739ac4cf4d2c826fa96",
+  "output_sha256": "a78b1856567be52d67f963b23fb8f97344c120e500f28a799c86b840ff2ada9c",
+  "request_id": "f2851d5c10024379a60161bc3a3d5804",
+  "receipt": "docs/verification/references/suite-export-receipt.json",
+  "receipt_canonical_sha256": "b0b257fea3b02923699bff563da26d1e0ed4609c063c663dd3f91586a2961600",
+  "manifest": "docs/verification/references/suite-manifest.json",
+  "manifest_canonical_sha256": "2f429899efd3693d6c7d0dd0f7ed3301365f48d79794af065b2182a4d1a6c13b",
+  "case_count": 7
+}

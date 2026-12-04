@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "request_id": "33ceeb086d924625a6450ca7f604f812",
+  "admitted": true,
+  "drain_confirmed": true,
+  "exit_code": 0,
+  "timed_out": false,
+  "reason": null,
+  "admission_mode": "shared",
+  "memory_profile": "9ed5ab4c09cca04afb4e28dd111dab3ebeb92b03e56cc0b2e7cb8133efee8a07",
+  "memory": {
+    "working_set_bytes": 0,
+    "private_bytes": 0,
+    "private_working_set_bytes": 0,
+    "peak_commit_bytes": 3902992384,
+    "peak_working_set_bytes": 3713548288,
+    "process_count": 0,
+    "low_priority_count": 0,
+    "priority_failures": 0,
+    "complete": true,
+    "sampled_at_monotonic": 1961691.2699978,
+    "minimum_available_bytes": 12784930816,
+    "minimum_commit_available_bytes": 39566946304,
+    "priority_failures_total": 0,
+    "successful_samples": 381,
+    "process_observations_total": 1482,
+    "low_priority_observations_total": 1482,
+    "failed_samples": 0,
+    "final_kernel_peak_confirmed": true
+  },
+  "finished_utc": "2026-12-04T09:18:50.875311+00:00"
+}

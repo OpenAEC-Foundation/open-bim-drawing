@@ -2,15 +2,37 @@
 
 **An open, shared library for generating 2D drawings from BIM models.**
 
-Open BIM Drawing is a proposed headless Rust library for model-derived drawings,
+Open BIM Drawing is a headless Rust library under development for model-derived drawings,
 intended to be developed within the [OpenAEC Foundation](https://github.com/OpenAEC-Foundation)
 ecosystem and shared by [Open BIM Suite](https://github.com/OpenAEC-Foundation/open-bim-suite)
 and [Open CAD Studio](https://github.com/HakanSeven12/OpenCADStudio). It should
 also be useful to other BIM, CAD, and publishing tools.
 
-> **Status:** project proposal. The library, its API, and the downstream
-> integrations have not yet been implemented. The scope and code-extraction
-> approach are open for review.
+> **Status:** the first floor-plan core is implemented and undergoing verification.
+> Frozen comparisons with the original consumers remain a completion gate.
+> Production consumer integrations are subsequent work.
+
+The optional `bim-drawing-ifc` crate loads STEP IFC through IFClite 30 once and
+owns reusable geometry. A prepared plan borrows that geometry and selects whole
+objects intersecting the cut/depth range. Storeys resolve the cut height;
+containment does not exclude crossing-storey objects. Initial tessellation still
+processes the complete file.
+
+```text
+cargo run -p bim-drawing-ifc --locked --example prepare_ifc -- model.ifc source-key 1.2 3.0
+```
+
+Arguments: filename, caller-owned source key, absolute cut elevation in metres,
+viewing depth in metres. The example compares full and filtered projection from
+one load. Use your local build coordinator where required. The core remains
+independently testable with `cargo test -p bim-drawing --locked`; daily core
+changes need no application build. See [IFC verification](docs/verification/ifc-preparation.md).
+
+New projections use `ProjectionProfile::SharedV2`. The explicitly versioned
+`OcsLegacyV1` profile preserves the original OCS projection semantics for existing
+IFC XREFs through the same scene/result interfaces. Unsupported legacy requests
+fail rather than silently changing the drawing. See the
+[OCS compatibility boundary](docs/ocs-legacy-profile.md).
 
 ## Motivation
 
@@ -170,11 +192,38 @@ Initial cooperation and migration are discussed in:
 - [Open BIM Suite #329 - visible silhouettes and occlusion](https://github.com/OpenAEC-Foundation/open-bim-suite/issues/329).
 - [IFCCAD #13 - associative updates and stable generated-geometry identity](https://github.com/OpenAEC-Foundation/ifccad/issues/13).
 
+## Design proposals
+
+The current input/output proposals are documented separately from implementation:
+
+- [Projection input interface and Rust types](docs/superpowers/specs/2026-12-01-projection-input-design.md).
+- [ProjectedView output and optional derivation evidence](docs/superpowers/specs/2026-12-01-projected-view-design.md).
+- [Manual continuity examples and information limits](docs/superpowers/specs/2026-12-01-projected-view-continuity-examples.md).
+- [Compatibility with existing Suite and OCS implementations](docs/superpowers/specs/2026-12-01-projection-consumer-compatibility.md).
+- [First floor-plan slice implementation plan](docs/superpowers/plans/2026-12-01-first-floor-plan-slice.md).
+
+The concrete first output uses straight segments with source attribution.
+Retained derivations are optional; analytic curves and correspondence algorithms
+remain future work. These documents are proposals, not claims of implemented support.
+
 ## License and contributions
 
-The project intends to be openly developed and jointly reviewed. Before
-extracting code, agree the license and provenance with the maintainers of the
-source implementations: Suite's original projection code and OCS's adaptation
-have different license headers. This proposal does not select a final license
-or import any existing implementation. Do not assume that a new repository
-license can relicense previously published third-party code.
+The project uses **LGPL-3.0-or-later**, matching Suite. Suite-origin notices are retained. The user's own OCS adaptations are included under their additional license grant for this project; this does not relicense other OCS code. See [LICENSE](LICENSE) and the [per-source provenance record](docs/provenance/first-floor-plan-slice.md).
+
+
+## First floor-plan implementation
+
+The headless Rust crate is `crates/bim-drawing`. Runtime dependencies: standard library only. Applications keep their evaluated model and expose borrowed F32/F64 positions, triangle ranges, placements and source identities through `input::ProjectionScene`. `project(ProjectionRequest)` returns an owned report or an explicit failure.
+
+```powershell
+cargo run -p bim-drawing --locked --example floor_plan
+cargo test --workspace --locked
+```
+
+Compiling/checking commands on the shared Windows development computer must use the shared build-slot runner described in AGENTS.md.
+
+The first profile supports straight cut and visible projected segments in a downward, world-aligned plan, arbitrary finite nonsingular affine batch placement and metre/unit conversion. Cut, projection and occlusion participation are independent. Sources, objects, optional material/part and presentation metadata survive projection. Partially overlapping lines are split at changes in their contributors; roles remain separate. The result records coverage, generation context, bounds and actual approximate depth-raster settings.
+
+Persistent object identity is required by default. Explicit preview/legacy input can allow SnapshotLocal identities, accompanied by object-scoped warnings. Successful empty output is Complete. The default `EvidenceMode::None` retains no derivations or hidden candidate-attribution archive. Derivations, crop, seam groups and other view orientations fail explicitly in this first profile. Curves, filled cut regions/hatching and CAD continuity matching remain future work.
+
+See the [in-memory box example](crates/bim-drawing/examples/floor_plan.rs), [execution evidence](docs/verification/first-floor-plan-slice.md) and [source/license record](docs/provenance/first-floor-plan-slice.md). Consumer adoption still requires separate production adapters; the test exporters exercise the original OCS/Suite paths without installing this crate there. The parity tests require both genuine frozen reference files and Python for their integrity checks; missing references fail rather than skip.

@@ -1,0 +1,12 @@
+{
+  "drawing": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan",
+  "ocs": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\ocs",
+  "suite": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan-consumers\\suite",
+  "old_roots_absent": true,
+  "original_heads_and_17_unique_files_preserved_before_path_rewrite": true,
+  "only_intended_consumer_dependency_paths_changed": true,
+  "chat_attached_to_new_root": true,
+  "viewer": "http://127.0.0.1:8792/app/?embed=1",
+  "rebuild_for_move": false,
+  "probe_file_sha256": "92dac2705dde3663a3f29a8faa21c3f7931efcae144ccf046bfff46509ff861d"
+}

@@ -1,0 +1,14 @@
+{
+  "removed": [
+    {
+      "logical_bytes": 492401163.0,
+      "path": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan-consumers\\ocs\\dist",
+      "files": 35
+    }
+  ],
+  "free_after": 409690730496,
+  "free_before": 409198264320,
+  "scope": "web-temporary",
+  "runtime_preserved": true,
+  "utc": "2026-12-02T15:30:26.7873710Z"
+}

@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/bim-drawing", "crates/bim-drawing-ifc"]
+resolver = "2"

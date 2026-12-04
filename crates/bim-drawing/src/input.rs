@@ -1,0 +1,201 @@
+use std::ops::Range;
+
+/// Versioned geometry semantics. Legacy is frozen for already persisted OCS
+/// references; new drawings should use SharedV2. Unsupported legacy inputs fail.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ProjectionProfile {
+    #[default]
+    SharedV2,
+    OcsLegacyV1,
+}
+
+// Dense, zero-based indices into one frozen scene. Never persistent identities.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct SourceHandle(pub usize);
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct ObjectHandle(pub usize);
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct MeshHandle(pub usize);
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct MaterialHandle(pub usize);
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct BatchHandle(pub usize);
+
+// Scene-local group label; not an index into a separate table.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct SeamGroup(pub usize);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct PersistentIdRef<'a> {
+    pub scheme: &'a str,
+    pub value: &'a str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub enum IdentityRef<'a> {
+    Persistent(PersistentIdRef<'a>),
+    SnapshotLocal(&'a str),
+}
+
+#[derive(Clone, Debug)]
+pub struct SourceRef<'a> {
+    pub identity: PersistentIdRef<'a>,
+    pub revision: &'a str,
+}
+
+#[derive(Clone, Debug)]
+pub struct ObjectRef<'a> {
+    pub source: SourceHandle,
+    pub identity: IdentityRef<'a>,
+}
+
+#[derive(Clone, Debug)]
+pub struct MaterialRef<'a> {
+    pub source: SourceHandle,
+    pub identity: IdentityRef<'a>,
+}
+
+#[derive(Clone, Debug)]
+pub struct SceneFrameRef<'a> {
+    pub coordinate_system: PersistentIdRef<'a>,
+    pub origin_metres: [f64; 3],
+}
+
+#[derive(Clone, Copy, Debug)]
+/// Tightly packed XYZ scalars; indices address vertices, not scalar offsets.
+pub enum PositionBuffer<'a> {
+    F32(&'a [f32]),
+    F64(&'a [f64]),
+}
+
+#[derive(Clone, Debug)]
+pub struct MeshRef<'a> {
+    pub positions: PositionBuffer<'a>,
+    pub indices: &'a [u32],
+}
+
+#[derive(Clone, Debug)]
+/// Row-major affine placement in scene metres:
+/// `p[i] = translation_metres[i] + sum(linear[i][j] * v[j] * metres_per_unit)`.
+pub struct Placement {
+    pub metres_per_unit: f64,
+    pub linear: [[f64; 3]; 3],
+    pub translation_metres: [f64; 3],
+}
+
+#[derive(Clone, Debug)]
+pub struct Participation {
+    pub cut: bool,
+    pub project: bool,
+    pub occlude: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub enum Tone {
+    Normal,
+    Faint,
+}
+
+#[derive(Clone, Debug)]
+pub struct PresentationRef<'a> {
+    pub tone: Tone,
+    pub cut_style: Option<&'a str>,
+    pub projected_style: Option<&'a str>,
+}
+
+#[derive(Clone, Debug)]
+/// One homogeneous attribution/rule range. `triangles` uses half-open triangle
+/// ordinals: `a..b` reads `indices[3*a..3*b]` from the borrowed mesh.
+pub struct BatchRef<'a> {
+    pub mesh: MeshHandle,
+    pub triangles: Range<usize>,
+    pub object: ObjectHandle,
+    pub part: Option<IdentityRef<'a>>,
+    pub material: Option<MaterialHandle>,
+    pub placement: Placement,
+    pub participation: Participation,
+    pub presentation: PresentationRef<'a>,
+    pub seam_group: Option<SeamGroup>,
+}
+
+/// A frozen, evaluated scene: dense tables and every borrowed view must remain
+/// unchanged for the complete `project` call. Lookups do no loading or geometry
+/// evaluation. `Sync` permits shared access; the adapter still owns immutability.
+///
+/// Source identity is persistent; object keys are scoped to that source. Dense
+/// handles and snapshot-local identities are never cross-result matching keys.
+pub trait ProjectionScene: Sync {
+    fn revision(&self) -> &str;
+    fn frame(&self) -> SceneFrameRef<'_>;
+
+    fn source_count(&self) -> usize;
+    fn source(&self, id: SourceHandle) -> Option<SourceRef<'_>>;
+
+    fn object_count(&self) -> usize;
+    fn object(&self, id: ObjectHandle) -> Option<ObjectRef<'_>>;
+
+    fn material_count(&self) -> usize;
+    fn material(&self, id: MaterialHandle) -> Option<MaterialRef<'_>>;
+
+    fn mesh_count(&self) -> usize;
+    fn mesh(&self, id: MeshHandle) -> Option<MeshRef<'_>>;
+
+    fn batch_count(&self) -> usize;
+    fn batch(&self, id: BatchHandle) -> Option<BatchRef<'_>>;
+}
+
+#[derive(Clone, Debug)]
+pub struct ViewFrame {
+    pub origin_metres: [f64; 3],
+    pub right: [f64; 3],
+    pub up: [f64; 3],
+    pub forward: [f64; 3],
+}
+
+#[derive(Clone, Debug)]
+pub struct Rect2 {
+    pub min_metres: [f64; 2],
+    pub max_metres: [f64; 2],
+}
+
+#[derive(Clone, Debug)]
+pub struct OrthographicView {
+    pub frame: ViewFrame,
+    pub depth_metres: f64,
+    pub crop: Option<Rect2>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub enum IdentityPolicy {
+    RequirePersistentObjects,
+    AllowSnapshotLocalObjects,
+}
+
+#[derive(Clone, Debug)]
+pub struct GeometryTolerances {
+    pub edge_snap_metres: f64,
+    pub min_segment_metres: f64,
+    pub crease_angle_radians: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct DepthRasterOptions {
+    pub long_side_pixels: u32,
+    pub min_pixel_metres: f64,
+    pub absolute_bias_metres: f64,
+    pub pixel_bias: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct ProjectionOptions {
+    pub identity_policy: IdentityPolicy,
+    pub tolerances: GeometryTolerances,
+    pub visibility: DepthRasterOptions,
+}
+
+#[derive(Clone)]
+pub struct ProjectionInput<'a> {
+    pub scene: &'a dyn ProjectionScene,
+    pub view: &'a OrthographicView,
+    pub options: &'a ProjectionOptions,
+}

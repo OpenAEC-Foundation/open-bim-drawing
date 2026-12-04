@@ -1,0 +1,33 @@
+{
+  "drawing": [],
+  "ocs": [],
+  "suite": [
+    "f3ef2da9e11b89cd227d4cce765e8d7fd39bbf74\trefs/heads/codex/approved-snap-logos-2026-11-06",
+    "89b8cda9f97c965395ce7b16cf6fffb1bef236e7\trefs/heads/codex/compact-ribbon-blueprint",
+    "fd8847623ba83299afdd4ef852b0dc29809e31a8\trefs/heads/codex/crop-section-marks",
+    "b834daf2fe75f7ba505abc0354305cb6c59f1e4c\trefs/heads/codex/dimension-text-direction",
+    "a91c3a0b522cda984d928e6168475c23a3874e93\trefs/heads/codex/ecosystem-signature-audit-20261029",
+    "c8d3545ce02f01af936c1e0a1d8b9f787c028658\trefs/heads/codex/extract-format-crates",
+    "7fb5ca8c95d0277cf903042c900d0c44e9483b39\trefs/heads/codex/grouped-pile-legend",
+    "f8de9b4a7fea8327343a386dfeab60499c6aef54\trefs/heads/codex/ifc-space-visibility",
+    "75306727cacb90ff9f58f298ac9dad2b5881f5c8\trefs/heads/codex/live-plan-display",
+    "476c36113f8119563c05e60604aba8d3b199a36f\trefs/heads/codex/modeller-handoff",
+    "5b112718f4a302a232ea0d3320a729b33050be9d\trefs/heads/codex/native-dimension-chain",
+    "57d3fe5796567a36031d9fb154e2cb51c7a0335c\trefs/heads/codex/native-gis-brakel",
+    "04124a58c56a1ef1dcdf25b5439272c6b9a9a756\trefs/heads/codex/native-sounding-rd",
+    "c4f8c01fa64ea6fc7852024ad1311a9d4431e5f3\trefs/heads/codex/native-structural-sheets",
+    "a147b977aeee664df64a3706bbbb963dc9589c1f\trefs/heads/codex/november-suite-integration",
+    "f6f1c201d90cd26ba3945fed5bd9729759871fe4\trefs/heads/codex/pile-label-font",
+    "4831c1d00a16ccd4832dfcf24f2284993d1b1e86\trefs/heads/codex/placed-viewport-title",
+    "4226879b04f0d2d2dbac6515c9401034c37876cc\trefs/heads/codex/plan-rules",
+    "93d145f22bb05729baa550ddd5376fe6705a4e0d\trefs/heads/codex/pp21-stamp-font",
+    "e9a6a1561bf241f7c218e153752a7a0d22025123\trefs/heads/codex/pp21-titleblock",
+    "62e0eec945199cff227b474a9e733a5427e9881d\trefs/heads/codex/recente-suite",
+    "970d7dc1f64e24ee3b9c037e93f2cdde184a8143\trefs/heads/codex/rust-bim-validator",
+    "3559cedf99ab174783a0112d558cf8bb4a73a9c2\trefs/heads/codex/sheet-fields",
+    "7bd92ebd93ae1e80386157e99efab4f4327fd116\trefs/heads/codex/snap-download-channel-2026-11-06",
+    "4ff529193f50491fa103e36f9d9dbe7f0bc2cb5f\trefs/heads/codex/suite-integratie",
+    "db4a41958852a292c8fd9a580c6e0c57c46a263b\trefs/heads/codex/tekla-2021-integration",
+    "eeaa4ac58120b0e1d636eba542ce79779fecab1f\trefs/heads/codex/title-block-profile"
+  ]
+}

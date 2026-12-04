@@ -1,0 +1,38 @@
+{
+  "verified_date": "2026-12-03",
+  "hidden_browser": true,
+  "qualification_url": "http://127.0.0.1:8793/app/?embed=1",
+  "served_url_after_qualification": "http://127.0.0.1:8792/app/?embed=1",
+  "language": "nl-NL",
+  "sample_house": {
+    "filename": "Ifc4_SampleHouse.ifc",
+    "warning_visible": true,
+    "warning_fits_status_area": true,
+    "footer_visible": true,
+    "storey": "Ground Floor (0.00 m)",
+    "cut_offset_metres": 1.2,
+    "depth_metres": 1.5,
+    "generate_enabled_after_selection": true,
+    "generated_cad_lines": 2664,
+    "drawing_visible": true,
+    "history_diagnostic_codes": ["ifc.csg_fallback", "ifc.csg_object"],
+    "history_affected_step": 2327,
+    "selected_wall_layer": "IFC-PROJECTION",
+    "selected_wall_type": "IFCWALL",
+    "selected_wall_visible_global_id_prefix": "3cUkl32yn9qRSPv",
+    "warning_and_selection_preserved_on_reopen": true
+  },
+  "clean_two_walls": {
+    "warning_absent_after_browse": true,
+    "generate_enabled": true,
+    "generated_cad_lines": 8,
+    "selected_layer": "IFC-CUT",
+    "selected_ifc_type": "IFCWALL",
+    "source_file": "two-walls.ifc",
+    "line_start_mm": [-100, -2000, 0],
+    "line_end_mm": [-100, 2000, 0]
+  },
+  "captured_console_errors": [],
+  "temporary_test_tab_closed": true,
+  "timing_note": "UI upload/observation calls took87.5s and200.1s including browser/tool work; these are not isolated IFC-load measurements or benchmarks."
+}

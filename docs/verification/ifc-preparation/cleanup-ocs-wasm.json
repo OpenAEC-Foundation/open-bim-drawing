@@ -1,0 +1,14 @@
+{
+  "free_after": 409198235648,
+  "runtime_preserved": true,
+  "scope": "ocs-wasm",
+  "utc": "2026-12-02T15:30:23.9958902Z",
+  "free_before": 361153654784,
+  "removed": [
+    {
+      "logical_bytes": 10397784348.0,
+      "path": "C:\\Users\\bjorn\\.codex\\worktrees\\first-floor-plan-consumers\\ocs\\target\\wasm32-unknown-unknown",
+      "files": 11145
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+[package]
+name = "bim-drawing-ifc"
+version = "0.1.0"
+edition = "2021"
+license = "LGPL-3.0-or-later"
+description = "Reusable IFC preparation and conservative selection for BIM drawings"
+
+[dependencies]
+bim-drawing = { path = "../bim-drawing" }
+sha2 = "=0.11.1"
+ifc-lite-core = "=30.0.0"
+ifc-lite-geometry = "=30.0.0"
+ifc-lite-processing = "=30.0.0"

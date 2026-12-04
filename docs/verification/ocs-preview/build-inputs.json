@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "core_baseline": "fba669cfff05674284f1716b58c224353bbede38",
+  "ocs_base": "f50150bf4bda58d18b9e7376ae480d23ede67721",
+  "features": [
+    "shared-projection"
+  ],
+  "main_profile": "dev",
+  "worker_profile": "release",
+  "files": {
+    "Cargo.toml": "a688ced33178e78a892654ca9de1e81ace7c70081949dc074f5302c9f3d01c5f",
+    "Cargo.lock": "b4dd50b89a5f1557f5c187af3a1746cc09939394705d5e2371eb94869a2f6021",
+    ".cargo/config.toml": "65a89874dcb389d65938290a44eb4bd94e7cb17edf0e6eced86779d99e45a929",
+    "Trunk.toml": "fa62ed1acd75b3b0b42bbeaab9f22b32c2d3aac6598dceebbb11be30d105b033",
+    "web-app.html": "aa4dd16e6e236086c24532cd6a11effa85887a7eead2858260985e1728797bce",
+    "scripts/build-web-worker.sh": "779dbb612a5e5c12a1b1d818c381bb0994a23249b388a83ed12ede1fd6fe6129",
+    "crates/ocs_io/Cargo.toml": "0af0e69570eeb85df7a3f877046cde41b1bd2d89d235401ea111b12e072ee0ba",
+    "crates/ocs_io/src/ifc_plan/mod.rs": "aec30577832149d159755d9a56febd41476a4e2e3fa70574f1921a0446990bc0",
+    "crates/ocs_io/src/ifc_plan/shared_projection.rs": "62cc81d68b5591b2b2cb6a60491309fa06b9c1cace09cf17a83dfa775d66002f"
+  },
+  "request_id": "f437e06978e8451392c81f1cf8a3aecf"
+}

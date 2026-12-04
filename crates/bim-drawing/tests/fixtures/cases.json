@@ -1,0 +1,660 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [],
+      "batches": [],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          0
+        ],
+        "depth_metres": 2
+      },
+      "compare_roles": [
+        "cut",
+        "projected"
+      ],
+      "id": "empty"
+    },
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [
+        {
+          "positions": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1
+          ],
+          "indices": [
+            0,
+            2,
+            1,
+            0,
+            3,
+            2,
+            4,
+            5,
+            6,
+            4,
+            6,
+            7,
+            0,
+            1,
+            5,
+            0,
+            5,
+            4,
+            1,
+            2,
+            6,
+            1,
+            6,
+            5,
+            2,
+            3,
+            7,
+            2,
+            7,
+            6,
+            3,
+            0,
+            4,
+            3,
+            4,
+            7
+          ]
+        }
+      ],
+      "batches": [
+        {
+          "mesh": 0,
+          "triangles": [
+            0,
+            12
+          ],
+          "object": 0,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        }
+      ],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          0.5
+        ],
+        "depth_metres": 1
+      },
+      "compare_roles": [
+        "cut"
+      ],
+      "id": "box_cut"
+    },
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [
+        {
+          "positions": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1
+          ],
+          "indices": [
+            0,
+            2,
+            1,
+            0,
+            3,
+            2,
+            4,
+            5,
+            6,
+            4,
+            6,
+            7,
+            0,
+            1,
+            5,
+            0,
+            5,
+            4,
+            1,
+            2,
+            6,
+            1,
+            6,
+            5,
+            2,
+            3,
+            7,
+            2,
+            7,
+            6,
+            3,
+            0,
+            4,
+            3,
+            4,
+            7
+          ]
+        }
+      ],
+      "batches": [
+        {
+          "mesh": 0,
+          "triangles": [
+            0,
+            12
+          ],
+          "object": 0,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        }
+      ],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          2
+        ],
+        "depth_metres": 3
+      },
+      "compare_roles": [
+        "cut",
+        "projected"
+      ],
+      "id": "below_cut"
+    },
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [
+        {
+          "positions": [
+            0,
+            0,
+            -1,
+            1,
+            0,
+            -1,
+            1,
+            1,
+            -1,
+            0,
+            1,
+            -1
+          ],
+          "indices": [
+            0,
+            1,
+            2,
+            0,
+            2,
+            3
+          ]
+        }
+      ],
+      "batches": [
+        {
+          "mesh": 0,
+          "triangles": [
+            0,
+            2
+          ],
+          "object": 0,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        }
+      ],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          0
+        ],
+        "depth_metres": 2
+      },
+      "compare_roles": [
+        "cut",
+        "projected"
+      ],
+      "id": "flat_quad"
+    },
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        },
+        {
+          "source": 0,
+          "id": "B",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [
+        {
+          "positions": [
+            0,
+            0,
+            -1,
+            0,
+            0,
+            1,
+            12,
+            0,
+            1
+          ],
+          "indices": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "positions": [
+            4,
+            0,
+            -1,
+            4,
+            0,
+            1,
+            16,
+            0,
+            1
+          ],
+          "indices": [
+            0,
+            1,
+            2
+          ]
+        }
+      ],
+      "batches": [
+        {
+          "mesh": 0,
+          "triangles": [
+            0,
+            1
+          ],
+          "object": 0,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        },
+        {
+          "mesh": 1,
+          "triangles": [
+            0,
+            1
+          ],
+          "object": 1,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        }
+      ],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          0
+        ],
+        "depth_metres": 2
+      },
+      "compare_roles": [
+        "cut"
+      ],
+      "id": "overlap"
+    },
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        },
+        {
+          "source": 0,
+          "id": "B",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [
+        {
+          "positions": [
+            0,
+            0,
+            -1,
+            0,
+            0,
+            1,
+            12,
+            0,
+            1
+          ],
+          "indices": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "positions": [
+            0,
+            0,
+            -1,
+            0,
+            0,
+            1,
+            12,
+            0,
+            1
+          ],
+          "indices": [
+            0,
+            1,
+            2
+          ]
+        }
+      ],
+      "batches": [
+        {
+          "mesh": 0,
+          "triangles": [
+            0,
+            1
+          ],
+          "object": 0,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        },
+        {
+          "mesh": 1,
+          "triangles": [
+            0,
+            1
+          ],
+          "object": 1,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        }
+      ],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          0
+        ],
+        "depth_metres": 2
+      },
+      "compare_roles": [
+        "cut"
+      ],
+      "id": "coincident"
+    },
+    {
+      "sources": [
+        {
+          "id": "S",
+          "revision": "1"
+        }
+      ],
+      "objects": [
+        {
+          "source": 0,
+          "id": "A",
+          "persistent": true
+        },
+        {
+          "source": 0,
+          "id": "B",
+          "persistent": true
+        }
+      ],
+      "materials": [],
+      "meshes": [
+        {
+          "positions": [
+            0,
+            0,
+            -1,
+            10,
+            0,
+            -1,
+            0,
+            -1,
+            -1
+          ],
+          "indices": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "positions": [
+            4,
+            -2,
+            -0.1,
+            6,
+            -2,
+            -0.1,
+            6,
+            2,
+            -0.1,
+            4,
+            2,
+            -0.1
+          ],
+          "indices": [
+            0,
+            1,
+            2,
+            0,
+            2,
+            3
+          ]
+        }
+      ],
+      "batches": [
+        {
+          "mesh": 0,
+          "triangles": [
+            0,
+            1
+          ],
+          "object": 0,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        },
+        {
+          "mesh": 1,
+          "triangles": [
+            0,
+            2
+          ],
+          "object": 1,
+          "part": null,
+          "material": null,
+          "cut": true,
+          "project": true,
+          "occlude": true,
+          "tone": "normal",
+          "cut_style": null,
+          "projected_style": null
+        }
+      ],
+      "view": {
+        "origin_metres": [
+          0,
+          0,
+          0
+        ],
+        "depth_metres": 2
+      },
+      "compare_roles": [
+        "cut",
+        "projected"
+      ],
+      "id": "occlusion"
+    }
+  ]
+}
