@@ -76,13 +76,17 @@ pub(super) fn topology(rings: &[Vec<Point>]) -> (usize, usize) {
 pub(super) fn filled_area(rings: &[Vec<Point>]) -> f64 {
     (0..rings.len())
         .map(|i| {
+            let origin = rings[i][0];
             let area = spans(&[rings[i].clone()])
                 .iter()
-                .map(|[a, b]| a[0] * b[1] - a[1] * b[0])
+                .map(|[a, b]| {
+                    (a[0] - origin[0]) * (b[1] - origin[1])
+                        - (a[1] - origin[1]) * (b[0] - origin[0])
+                })
                 .sum::<f64>()
                 .abs()
                 * 0.5;
-            if nesting(rings, i) % 2 == 0 {
+            if nesting(rings, i).is_multiple_of(2) {
                 area
             } else {
                 -area
@@ -168,10 +172,13 @@ pub(super) fn directed_distance(wanted: &[Span], actual: &[Span]) -> f64 {
                     } else {
                         let disc = bb * bb - 4. * aa * cc;
                         if disc >= 0. {
-                            candidates.extend([
-                                (-bb - disc.sqrt()) / (2. * aa),
-                                (-bb + disc.sqrt()) / (2. * aa),
-                            ]);
+                            // Preserve the small root when subtraction cancels.
+                            let q = -0.5 * (bb + disc.sqrt().copysign(bb));
+                            if q == 0. {
+                                candidates.push(-bb / (2. * aa));
+                            } else {
+                                candidates.extend([q / aa, cc / q]);
+                            }
                         }
                     }
                 }
@@ -199,4 +206,26 @@ fn distance_detects_interior_gap_and_is_independent_of_split_points() {
     assert!((directed_distance(&whole, &gap) - 1.).abs() < 1e-12);
     assert_eq!(directed_distance(&gap, &whole), 0.);
     assert!((directed_distance(&whole, &[[[0., 2.], [4., 2.]]]) - 2.).abs() < 1e-12);
+}
+
+#[test]
+fn filled_area_preserves_precision_far_from_local_origin() {
+    let ring = vec![
+        [-1000006.1, -2000002.],
+        [-1000005.9, -2000002.],
+        [-1000005.9, -1999998.],
+        [-1000006.1, -1999998.],
+    ];
+    let width = ring[1][0] - ring[0][0];
+    assert!(
+        (filled_area(&[ring]) - width * 4.).abs() < 1e-12,
+        "area must not multiply large absolute coordinates"
+    );
+}
+
+#[test]
+fn asymmetric_nearest_support_crossover_has_exact_maximum_distance() {
+    let wanted = [[[0., 0.], [4., 0.]]];
+    let actual = [[[0.1, 0.], [0.1, 1.]], [[3.1, 0.], [3.1, 1.]]];
+    assert!((directed_distance(&wanted, &actual) - 1.5).abs() < 1e-12);
 }

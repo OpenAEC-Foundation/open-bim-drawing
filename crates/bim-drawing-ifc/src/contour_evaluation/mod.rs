@@ -19,6 +19,7 @@ struct ProbeCase {
     placement: Placement,
     external_origin: [f64; 3],
     source: PersistentId,
+    coordinate_system: PersistentId,
     revision: String,
     objects: Vec<Identity>,
     batches: Vec<ProbeBatch>,
@@ -50,6 +51,7 @@ struct ProbeResult {
     conversion_error: f64,
     elapsed: std::time::Duration,
     groups: Vec<(Identity, std::ops::Range<usize>)>,
+    submitted_triangles: usize,
 }
 
 fn evaluated(case: &ProbeCase) -> Result<Vec<f64>, ProbeStatus> {
@@ -78,7 +80,7 @@ fn evaluated(case: &ProbeCase) -> Result<Vec<f64>, ProbeStatus> {
         return Err(ProbeStatus::InvalidInput);
     }
     let mut positions = Vec::with_capacity(case.positions.len());
-    for xyz in case.positions.chunks_exact(3) {
+    for xyz in case.positions.as_chunks::<3>().0.iter() {
         for i in 0..3 {
             // Cancel the external translation before adding small local geometry.
             // This preserves the f64 project frame without routing it through f32.
@@ -174,6 +176,7 @@ fn probe(case: &ProbeCase) -> ProbeResult {
         conversion_error: 0.,
         elapsed: std::time::Duration::ZERO,
         groups: vec![],
+        submitted_triangles: 0,
     };
     let run = || -> Result<_, ProbeStatus> { Ok((evaluated(case)?, scoped_triangles(case)?)) };
     let (positions, groups) = match run() {
@@ -186,7 +189,7 @@ fn probe(case: &ProbeCase) -> ProbeResult {
     };
     for (object, indices) in groups {
         let mut points = vec![];
-        for tri in indices.chunks_exact(3) {
+        for tri in indices.as_chunks::<3>().0.iter() {
             let triangle = std::array::from_fn(|i| {
                 std::array::from_fn(|k| positions[tri[i] as usize * 3 + k])
             });
@@ -200,6 +203,7 @@ fn probe(case: &ProbeCase) -> ProbeResult {
             }
         }
         let indices: Vec<_> = (0..points.len() / 3).map(|i| i as u32).collect();
+        result.submitted_triangles += indices.len() / 3;
         let start = result.rings.len();
         match mesh_outline_2d(&points, &indices, ProjectionAxis::Z, false) {
             Ok(outline) => {
@@ -265,7 +269,7 @@ fn assert_footprint(case: &ProbeCase, result: &ProbeResult) {
 #[test]
 fn reversed_winding_same_footprint() {
     let mut case = fixtures::l_shape();
-    for tri in case.indices.chunks_exact_mut(3) {
+    for tri in case.indices.as_chunks_mut::<3>().0 {
         tri.swap(0, 2);
     }
     assert_footprint(&case, &probe(&case));

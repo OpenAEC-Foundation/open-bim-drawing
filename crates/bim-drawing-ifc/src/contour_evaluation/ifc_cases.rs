@@ -12,15 +12,15 @@ pub(super) fn cases() -> &'static [ProbeCase] {
         ] {
             let source=PersistentId {scheme:"fixture".into(),value:name.into()};
             let model=crate::load_ifc(bytes,&crate::IfcLoadOptions {
-                source:crate::IfcSourceDescriptor {identity:source.clone(),coordinate_system:source.clone()},
+                source:crate::IfcSourceDescriptor {identity:source.clone(),coordinate_system:PersistentId {scheme:"fixture-survey-frame".into(),value:format!("{name}-frame")}},
                 profile:crate::IfcPreparationProfile::OcsCompatibleV1,
             }).unwrap().model;
             for (object,meta) in model.objects.iter().enumerate() {
                 assert!(matches!(meta.step_id,40|41),"unexpected fixture geometry");
                 let mut case=fixtures::l_shape();
                 case.id=format!("ifc-{name}-{}",meta.step_id);
-                case.source=source.clone(); case.revision=model.revision.clone();
-                case.objects=vec![Identity::Persistent(PersistentId {scheme:"ifc-globalid".into(),value:meta.global_id.clone().unwrap()})];
+                case.source=model.source.identity.clone(); case.coordinate_system=model.source.coordinate_system.clone(); case.revision=model.revision.clone();
+                case.objects=vec![Identity::Persistent(PersistentId {scheme:"ifc.globalid".into(),value:meta.global_id.clone().unwrap()})];
                 case.external_origin=model.anchor;
                 case.placement.translation_metres=model.anchor;
                 case.positions.clear(); case.indices.clear();

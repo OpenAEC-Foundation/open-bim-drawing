@@ -21,6 +21,10 @@ pub(super) fn l_shape() -> ProbeCase {
             scheme: "test".into(),
             value: "synthetic".into(),
         },
+        coordinate_system: PersistentId {
+            scheme: "test-survey-frame".into(),
+            value: "synthetic-zup".into(),
+        },
         revision: "analytic-fixtures-v1".into(),
         objects: vec![Identity::Persistent(PersistentId {
             scheme: "test".into(),

@@ -4,7 +4,6 @@ use bim_drawing::{input::*, output::*};
 struct Scene<'a> {
     case: &'a ProbeCase,
     positions: Vec<f64>,
-    groups: Vec<(usize, Vec<u32>)>,
 }
 fn id(s: &str) -> PersistentIdRef<'_> {
     PersistentIdRef {
@@ -24,7 +23,7 @@ impl ProjectionScene for Scene<'_> {
     }
     fn frame(&self) -> SceneFrameRef<'_> {
         SceneFrameRef {
-            coordinate_system: id("XY"),
+            coordinate_system: borrowed(&self.case.coordinate_system),
             origin_metres: self.case.external_origin,
         }
     }
@@ -56,22 +55,31 @@ impl ProjectionScene for Scene<'_> {
         None
     }
     fn mesh_count(&self) -> usize {
-        self.groups.len()
+        1
     }
     fn mesh(&self, i: MeshHandle) -> Option<MeshRef<'_>> {
-        self.groups.get(i.0).map(|(_, indices)| MeshRef {
+        (i.0 == 0).then_some(MeshRef {
             positions: PositionBuffer::F64(&self.positions),
-            indices,
+            indices: &self.case.indices,
         })
     }
     fn batch_count(&self) -> usize {
-        self.groups.len()
+        self.case.batches.len().max(1)
     }
     fn batch(&self, i: BatchHandle) -> Option<BatchRef<'_>> {
-        self.groups.get(i.0).map(|(object, indices)| BatchRef {
-            mesh: MeshHandle(i.0),
-            triangles: 0..indices.len() / 3,
-            object: ObjectHandle(*object),
+        let (triangles, object) = if self.case.batches.is_empty() {
+            if i.0 != 0 {
+                return None;
+            }
+            (0..self.case.indices.len() / 3, 0)
+        } else {
+            let batch = self.case.batches.get(i.0)?;
+            (batch.triangles.clone(), batch.object)
+        };
+        Some(BatchRef {
+            mesh: MeshHandle(0),
+            triangles,
+            object: ObjectHandle(object),
             part: None,
             material: None,
             placement: fixtures::identity(),
@@ -90,15 +98,19 @@ impl ProjectionScene for Scene<'_> {
     }
 }
 
-pub(super) fn project(case: &ProbeCase) -> Vec<Span> {
-    let scene = Scene {
+fn scene(case: &ProbeCase) -> Scene<'_> {
+    Scene {
         case,
         positions: evaluated(case).unwrap(),
-        groups: scoped_triangles(case).unwrap(),
-    };
+    }
+}
+pub(super) fn project(case: &ProbeCase) -> Vec<Span> {
+    let scene = scene(case);
     let (min, max) = scene
         .positions
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|p| p[2])
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| {
             (a.min(z), b.max(z))
@@ -152,6 +164,51 @@ pub(super) fn project(case: &ProbeCase) -> Vec<Span> {
         .into_iter()
         .map(|s| s.ends_metres)
         .collect()
+}
+
+#[test]
+fn baseline_preserves_exact_frame_and_original_batch_delivery() {
+    let mut c = fixtures::l_shape();
+    c.batches = vec![
+        ProbeBatch {
+            triangles: 2..4,
+            object: 0,
+            attribution: 0,
+        },
+        ProbeBatch {
+            triangles: 0..2,
+            object: 0,
+            attribution: 0,
+        },
+        ProbeBatch {
+            triangles: 0..2,
+            object: 0,
+            attribution: 0,
+        },
+    ];
+    let scene = scene(&c);
+    assert_eq!(
+        (scene.frame().coordinate_system, scene.batch_count()),
+        (borrowed(&c.coordinate_system), 3)
+    );
+    assert_eq!(
+        scene.mesh(MeshHandle(0)).unwrap().indices,
+        c.indices.as_slice()
+    );
+    for (i, batch) in c.batches.iter().enumerate() {
+        assert_eq!(
+            scene.batch(BatchHandle(i)).unwrap().triangles,
+            batch.triangles
+        );
+    }
+}
+
+#[test]
+fn ifc_scope_is_identical_to_production_identity_scheme() {
+    for c in ifc_cases::cases() {
+        assert!(matches!(&c.objects[0],Identity::Persistent(p) if p.scheme=="ifc.globalid"));
+        assert_eq!(c.coordinate_system.scheme, "fixture-survey-frame");
+    }
 }
 
 #[test]
