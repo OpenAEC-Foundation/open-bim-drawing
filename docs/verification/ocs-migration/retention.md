@@ -97,3 +97,14 @@ The OCS migration worktree is clean at 0e7faabcd; its local prototype b81c9602d
 still belongs to the accepted viewer. Upstream OCS main has advanced to
 539a3319e, independently of this core integration. Its old local main and other
 tasks' retained refs have not been deleted or classified as obsolete.
+
+Integration completed through GitHub merge 8d8dea377dda3acf1618acf6146499e5b8de4477.
+Local and remote main were synchronized, and ebd7900 ancestry was verified.
+The first-floor-plan worktree now checks out main; unique untracked outputs and
+private verification receipts remain there. The former core topic is fully
+integrated; it is retained as a review reference during OCS adoption, not to
+keep the dependency pin reachable. It may be removed without losing that pin.
+OCS source remains clean on codex/use-open-bim-drawing at 0e7faabcd, with its
+fork branch still present. The prototype ref/runtime and native/WASM caches
+remain for the open OCS PR and potential review fixes. The focused UI job has
+finished with exit 0 and confirmed drain; no own build remains active.
