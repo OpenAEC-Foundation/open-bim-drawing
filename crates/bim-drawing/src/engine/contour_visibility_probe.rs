@@ -248,6 +248,21 @@ fn endpoints(v: &Value) -> Result<[[f64; 3]; 2], String> {
 fn lerp<const N: usize>(p: [[f64; N]; 2], t: f64) -> [f64; N] {
     std::array::from_fn(|k| p[0][k] + t * (p[1][k] - p[0][k]))
 }
+fn normalize(mut ranges: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    ranges.retain(|r| r[1] > r[0]);
+    ranges.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let mut out: Vec<[f64; 2]> = vec![];
+    for r in ranges {
+        if let Some(last) = out.last_mut() {
+            if r[0] <= last[1] {
+                last[1] = last[1].max(r[1]);
+                continue;
+            }
+        }
+        out.push(r);
+    }
+    out
+}
 fn evaluate(bytes: &[u8]) -> Result<Value, String> {
     if bytes.len() > 8 * 1024 * 1024 {
         return Err("packet byte limit".into());
@@ -398,6 +413,14 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
         }
     }
     let candidates = list(&p["candidates"], 4096)?;
+    if p["input_kind"] == "IFCliteContours"
+        && p["helper_status"] == "Contours"
+        && p["recovery"]["failure"].is_null()
+        && p["recovery"]["certificate_valid"] == true
+        && p["candidates"] != p["recovery"]["spans"]
+    {
+        return Err("lost certified candidate spans".into());
+    }
     let mut segments = vec![];
     let mut originals = vec![];
     for (slot, c) in candidates.iter().enumerate() {
@@ -512,60 +535,122 @@ fn evaluate(bytes: &[u8]) -> Result<Value, String> {
         }
         visible.push(json!({"ends":v.ends,"slot":v.contributors.first().map(|i|i.0)}));
     }
-    for (slot, &s) in originals.iter().enumerate() {
-        let n = length(s);
-        let d = [(s[1][0] - s[0][0]) / n, (s[1][1] - s[0][1]) / n];
-        let along = |p: [f64; 3]| (p[0] - s[0][0]) * d[0] + (p[1] - s[0][1]) * d[1];
-        let mut actual = vec![];
+    for (slot, &source) in originals.iter().enumerate() {
+        let n = length(source);
+        let direction = [
+            (source[1][0] - source[0][0]) / n,
+            (source[1][1] - source[0][1]) / n,
+        ];
         for v in &output.stage.segments {
             if v.contributors == [AttributionIndex(slot)] {
-                for p in v.ends {
-                    let t = along(p) / n;
-                    let q = lerp(s, t);
-                    if (0..3).any(|k| (p[k] - q[k]).abs() > 1e-5) {
+                for point in v.ends {
+                    let t = ((point[0] - source[0][0]) * direction[0]
+                        + (point[1] - source[0][1]) * direction[1])
+                        / n;
+                    let q = lerp(source, t);
+                    if t < -1e-12
+                        || t > 1. + 1e-12
+                        || (0..3).any(|k| (point[k] - q[k]).abs() > 1e-5)
+                    {
                         tokens = false;
                     }
                 }
-                actual.push([
-                    along(v.ends[0]).min(along(v.ends[1])),
-                    along(v.ends[0]).max(along(v.ends[1])),
-                ]);
             }
         }
-        let expected = if let Some([a, b]) = hidden {
-            if s[0][1].abs() < 1e-8 && s[1][1].abs() < 1e-8 && (s[1][0] - s[0][0]).abs() > 1e-12 {
-                let ta = (a - s[0][0]) / (s[1][0] - s[0][0]);
-                let tb = (b - s[0][0]) / (s[1][0] - s[0][0]);
-                let lo = ta.min(tb).clamp(0., 1.) * n;
-                let hi = ta.max(tb).clamp(0., 1.) * n;
-                vec![[0., lo], [hi, n]]
-            } else {
-                vec![[0., n]]
+    }
+    let mut outside_bands = 0.;
+    for (edge_index, edge) in edges.iter().enumerate() {
+        let ends: [[f64; 2]; 2] = [array(&edge[0])?, array(&edge[1])?];
+        let n = (ends[1][0] - ends[0][0]).hypot(ends[1][1] - ends[0][1]);
+        if n == 0. {
+            return Err("zero nominal edge".into());
+        }
+        let direction = [(ends[1][0] - ends[0][0]) / n, (ends[1][1] - ends[0][1]) / n];
+        let along =
+            |p: [f64; 3]| (p[0] - ends[0][0]) * direction[0] + (p[1] - ends[0][1]) * direction[1];
+        let domain = normalize(
+            candidates
+                .iter()
+                .filter(|c| c["edge"].as_u64() == Some(edge_index as u64))
+                .map(|c| {
+                    [
+                        c["interval"][0].as_f64().unwrap() * n,
+                        c["interval"][1].as_f64().unwrap() * n,
+                    ]
+                })
+                .collect(),
+        );
+        let mut actual = vec![];
+        for v in &output.stage.segments {
+            if let Some(slot) = v
+                .contributors
+                .first()
+                .map(|i| i.0)
+                .filter(|&i| i < candidates.len())
+            {
+                if candidates[slot]["edge"].as_u64() == Some(edge_index as u64) {
+                    actual.push([
+                        along(v.ends[0]).min(along(v.ends[1])),
+                        along(v.ends[0]).max(along(v.ends[1])),
+                    ]);
+                }
             }
-        } else {
-            vec![[0., n]]
-        };
+        }
+        let actual = normalize(actual);
+        let mut expected = vec![];
+        let mut boundaries = vec![0., n];
+        let shadow = hidden
+            .filter(|_| {
+                ends[0][1].abs() < 1e-8
+                    && ends[1][1].abs() < 1e-8
+                    && (ends[1][0] - ends[0][0]).abs() > 1e-12
+            })
+            .map(|[a, b]| {
+                let a = (a - ends[0][0]) / (ends[1][0] - ends[0][0]) * n;
+                let b = (b - ends[0][0]) / (ends[1][0] - ends[0][0]) * n;
+                [a.min(b), a.max(b)]
+            });
+        for range in &domain {
+            boundaries.extend(range);
+            if let Some([a, b]) = shadow {
+                expected.extend([[range[0], range[1].min(a)], [range[0].max(b), range[1]]]);
+            } else {
+                expected.push(*range);
+            }
+        }
+        if let Some([a, b]) = shadow {
+            boundaries.extend([a.clamp(0., n), b.clamp(0., n)]);
+        }
+        let expected = normalize(expected);
         let mut cuts = vec![0., n];
-        for r in actual.iter().chain(&expected) {
-            cuts.extend(r);
+        for range in actual.iter().chain(&expected) {
+            cuts.extend(range);
+        }
+        for &boundary in &boundaries {
+            cuts.extend([
+                (boundary - tolerance).clamp(0., n),
+                (boundary + tolerance).clamp(0., n),
+            ]);
         }
         cuts.sort_by(f64::total_cmp);
         cuts.dedup();
-        let mut delta = 0.;
         for w in cuts.windows(2) {
             let mid = (w[0] + w[1]) * 0.5;
             let inside = |rs: &Vec<[f64; 2]>| rs.iter().any(|r| mid >= r[0] && mid <= r[1]);
             if inside(&actual) != inside(&expected) {
-                delta += w[1] - w[0];
+                let delta = w[1] - w[0];
+                error += delta;
+                if boundaries.iter().all(|b| (mid - b).abs() > tolerance) {
+                    outside_bands += delta;
+                }
             }
         }
-        error += delta;
     }
     let raster_limit = p["expected"]["subpixel"] == true;
     let geometry_qualified = hidden.is_none_or(|[a, b]| b - a > 50. * pixel && 0.25 > 10. * bias);
-    let matches = tokens && error <= 4. * tolerance * originals.len() as f64;
+    let matches = tokens && outside_bands <= 1e-9;
     Ok(
-        json!({"id":case,"run_id":run,"status":if raster_limit || !geometry_qualified {"RasterLimit"} else {"Evaluated"},"matches_expected":matches,"visible":visible,"tokens_preserved":tokens,"pixel_metres":pixel,"depth_bias_metres":bias,"max_sampling_step_metres":maxstep,"boundary_tolerance_metres":tolerance,"symmetric_difference_metres":error}),
+        json!({"id":case,"run_id":run,"status":if raster_limit || !geometry_qualified {"RasterLimit"} else {"Evaluated"},"matches_expected":matches,"visible":visible,"tokens_preserved":tokens,"pixel_metres":pixel,"depth_bias_metres":bias,"max_sampling_step_metres":maxstep,"boundary_tolerance_metres":tolerance,"symmetric_difference_metres":error,"outside_boundary_bands_metres":outside_bands}),
     )
 }
 type P3 = [f64; 3];
@@ -586,6 +671,45 @@ fn rejects_invalid_or_stale_packet() {
     p = control();
     p["scene"]["meshes"][0]["indices"][0] = json!(999);
     assert!(run(&p).is_err());
+}
+#[test]
+fn missing_certified_candidates_cannot_be_accepted_as_empty() {
+    let mut p = control();
+    p["input_kind"] = json!("IFCliteContours");
+    p["helper_status"] = json!("Contours");
+    p["recovery"]["spans"] = p["candidates"].clone();
+    p["candidates"] = json!([]);
+    assert!(
+        run(&p).is_err(),
+        "a dropped recovered span is not qualified empty output"
+    );
+}
+#[test]
+fn subdivision_cannot_relax_visibility_acceptance() {
+    let mut p = control();
+    p["scene"]["batches"][1]["occlude"] = json!(false);
+    let mut divided = vec![];
+    for c in p["candidates"].as_array().unwrap() {
+        let ends = endpoints(&c["ends"]).unwrap();
+        let interval: [f64; 2] = array(&c["interval"]).unwrap();
+        for i in 0..100 {
+            let a = i as f64 / 100.;
+            let b = (i + 1) as f64 / 100.;
+            let mut c = c.clone();
+            c["interval"] = json!([
+                interval[0] + a * (interval[1] - interval[0]),
+                interval[0] + b * (interval[1] - interval[0])
+            ]);
+            c["ends"] = json!([lerp(ends, a), lerp(ends, b)]);
+            divided.push(c);
+        }
+    }
+    p["candidates"] = json!(divided);
+    assert_eq!(
+        run(&p).unwrap()["matches_expected"],
+        false,
+        "an entirely missing 0.5m shadow must fail despite artificial subdivision"
+    );
 }
 #[test]
 fn ramp_depth_changes_real_visibility() {
@@ -665,6 +789,7 @@ fn run_generated_packets() {
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         );
         assert!(names.insert(name));
+        assert!(std::fs::metadata(directory.join(name)).unwrap().len() <= 8 * 1024 * 1024);
         let bytes = std::fs::read(directory.join(name)).unwrap();
         let packet: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(packet["run_id"], manifest["run_id"]);

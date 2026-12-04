@@ -8,6 +8,7 @@ import subprocess
 import uuid
 ROOT = Path(__file__).resolve().parents[1]
 def digest(path):
+    if Path(path).stat().st_size>8*1024*1024:raise ValueError('input byte limit')
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def freeze_path(run):
     run=Path(run)
@@ -71,7 +72,20 @@ def accept(run, producer_receipt, consumer_receipt, root=ROOT):
     if results['run_id']!=state['run_id'] or results['freeze_digest']!=manifest['freeze_digest']:raise ValueError('result freeze mismatch')
     rows=results['cases']
     if len(rows)!=len(ids) or {r['id'] for r in rows}!=ids:raise ValueError('missing/duplicate results')
+    packets={p['id']:p for p in (load(run/e['name']) for e in manifest['files'])}
     for row in rows:
+        p=packets[row['id']];expected=p['expected'];recovery=p['recovery']
+        if p['helper_status']!=expected['helper_status']:raise ValueError('unexpected helper status: '+row['id'])
+        if expected['recovery']=='Complete':
+            if recovery['failure'] is not None or recovery['certificate_valid'] is not True or recovery['unresolved'] or not recovery['spans'] or recovery['oracle_depth_error'] is None or recovery['oracle_depth_error']>1e-5:raise ValueError('required recovery failed: '+row['id'])
+        elif expected['recovery']=='Unresolved':
+            if not recovery['unresolved'] or recovery['spans']:raise ValueError('expected unresolved case changed')
+        elif expected['recovery']=='NoContour':
+            if p['helper_status']!='Empty' or recovery['spans'] or p['candidates']:raise ValueError('expected NoContour case changed')
+        else:raise ValueError('unknown recovery expectation')
+        expected_status='RasterLimit' if expected.get('subpixel') else 'Evaluated'
+        if p['input_kind']=='DirectLiftingControl' or expected['recovery']=='NoContour':expected_status='NotAttempted'
+        if row['status']!=expected_status:raise ValueError('required visibility was skipped: '+row['id'])
         if row.get('tokens_preserved') is not True:raise ValueError('support tokens lost')
         if row['status']=='Evaluated' and row['matches_expected'] is not True:raise ValueError('qualified visibility expectation failed: '+row['id'])
         if row['status'] not in ['Evaluated','RasterLimit','NotAttempted']:raise ValueError('unknown result status')

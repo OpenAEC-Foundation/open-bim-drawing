@@ -79,11 +79,9 @@ fn cert_weights(w: P3) -> P3 {
 fn add_support(
     output: &mut Vec<SurfaceSupport>,
     tri: [P3; 3],
-    edge: usize,
-    triangle: usize,
+    (edge, triangle): (usize, usize),
     interval: [f64; 2],
-    weights: [P3; 2],
-    far_weights: [P3; 2],
+    [weights, far_weights]: [[P3; 2]; 2],
     line: [P2; 2],
     edge_on: bool,
 ) -> Result<(), ProbeFailure> {
@@ -164,8 +162,8 @@ fn triangle_support(
         let depths = ww.map(|w| point(tri, w)[2]);
         let mut range = [0., 1.];
         let mut valid = true;
-        for k in 0..3 {
-            let mut f = [ww[0][k], ww[1][k]];
+        for (&a, &b) in ww[0].iter().zip(&ww[1]) {
+            let mut f = [a, b];
             if f[0].abs() < 64. * f64::EPSILON && f[1].abs() < 64. * f64::EPSILON {
                 f = [0., 0.];
             }
@@ -175,7 +173,7 @@ fn triangle_support(
             // Only a measured input conversion bound can rescue an outside edge.
             range = [0., 1.];
             valid = true;
-            for k in 0..3 {
+            for (k, _) in ww[0].iter().enumerate() {
                 let gradient = {
                     let x = weights([line[0][0] + 1., line[0][1]])[k] - ww[0][k];
                     let y = weights([line[0][0], line[0][1] + 1.])[k] - ww[0][k];
@@ -194,7 +192,15 @@ fn triangle_support(
             if error > EPS_DEPTH {
                 return Err(ProbeFailure::NumericallyUnresolved);
             }
-            add_support(&mut result, tri, edge, triangle, range, ws, ws, line, false)?;
+            add_support(
+                &mut result,
+                tri,
+                (edge, triangle),
+                range,
+                [ws, ws],
+                line,
+                false,
+            )?;
             result.last_mut().unwrap().depth_error = error;
         }
         return Ok(result);
@@ -282,7 +288,15 @@ fn triangle_support(
             let range = [p[0], p[1]];
             let nw = range.map(|t| make(t, true));
             let fw = range.map(|t| make(t, false));
-            add_support(&mut result, tri, edge, triangle, range, nw, fw, line, true)?;
+            add_support(
+                &mut result,
+                tri,
+                (edge, triangle),
+                range,
+                [nw, fw],
+                line,
+                true,
+            )?;
         }
     }
     Ok(result)

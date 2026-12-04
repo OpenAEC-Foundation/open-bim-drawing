@@ -18,6 +18,7 @@ class IntegrityTests(unittest.TestCase):
         self.assertFalse(self.run.exists())
         self.run.mkdir()
         packet={'run_id':state['run_id'],'freeze_digest':probe.digest(probe.freeze_path(self.run)),'id':'ramp','schema':'contour-support-probe-v1'}
+        packet.update({'input_kind':'IFCliteContours','helper_status':'Contours','expected':{'helper_status':'Contours','recovery':'Complete','subpixel':False},'recovery':{'failure':None,'certificate_valid':True,'unresolved':[],'spans':[{}],'oracle_depth_error':0.},'candidates':[{}]})
         (self.run/'ramp.json').write_text(json.dumps(packet))
         manifest={'run_id':state['run_id'],'freeze_digest':packet['freeze_digest'],'files':[{'name':'ramp.json','sha256':probe.digest(self.run/'ramp.json')}]}
         (self.run/'manifest.json').write_text(json.dumps(manifest))
@@ -42,6 +43,10 @@ class IntegrityTests(unittest.TestCase):
         (self.run/'consumer').mkdir()
         (self.run/'consumer'/'result.json').write_text(json.dumps({'run_id':state['run_id'],'freeze_digest':probe.digest(probe.freeze_path(self.run)),'cases':[{'id':'ramp','status':'Evaluated','matches_expected':True,'tokens_preserved':True}]}))
         probe.accept(self.run,*paths,self.root)
+        result_path=self.run/'consumer'/'result.json'
+        result=json.loads(result_path.read_text());result['cases'][0]['status']='NotAttempted';result_path.write_text(json.dumps(result))
+        with self.assertRaises(ValueError):probe.accept(self.run,*paths,self.root)
+        result['cases'][0]['status']='Evaluated';result_path.write_text(json.dumps(result))
         data=json.loads(paths[1].read_text());data['drain_confirmed']=False;paths[1].write_text(json.dumps(data))
         with self.assertRaises(ValueError):probe.accept(self.run,*paths,self.root)
 

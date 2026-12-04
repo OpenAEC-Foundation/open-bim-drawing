@@ -92,7 +92,9 @@ pub(super) fn case_packet(case: &fixtures::Case, run: &str) -> Value {
         "scope":{"source":persistent(&c.source.identity),"revision":c.source.revision,"object":identity(&c.object),"source_handle":c.scope.source.0,"object_handle":c.scope.object.0,"batches":c.scope.batches.iter().map(|b|b.0).collect::<Vec<_>>(),"frame":persistent(&c.frame.coordinate_system),"origin":c.frame.origin_metres},
         "triangles":c.triangles.iter().map(|t|json!({"points":t.points,"mesh":t.origin.mesh.0,"ordinal":t.origin.ordinal,"placement":placement(&t.origin.placement),"declarations":t.origin.declarations.iter().map(|b|b.0).collect::<Vec<_>>()})).collect::<Vec<_>>(),
         "recovery":{"failure":failure,"unresolved":unresolved,"spans":spans,"supports":supports,"certificate_valid":certificate,"oracle_depth_error":depth_error,"uv_error":recovery.supports.iter().map(|s|s.residual).fold(0.,f64::max),"pair_checks":recovery.pairs,"depth_pair_checks":recovery.crossings,"source_triangles":c.triangles.len(),"helper_triangles":c.helper.len(),"conversion_error":c.conversion},
-        "candidates":candidates,"expected":{"hidden_x":case.hidden,"subpixel":case.subpixel},"source_fidelity":source_fidelity})
+        "candidates":candidates,"expected":{"hidden_x":case.hidden,"subpixel":case.subpixel,
+            "helper_status":if case.direct.is_some() || case.id=="box-clipped-no-caps" {"Empty"} else {"Contours"},
+            "recovery":if case.id=="near-edge-on-control" {"Unresolved"} else if case.id=="box-clipped-no-caps" {"NoContour"} else {"Complete"}},"source_fidelity":source_fidelity})
 }
 #[test]
 fn packet_preserves_nonzero_view_origin_and_applies_placement_once() {
@@ -109,4 +111,29 @@ fn packet_preserves_nonzero_view_origin_and_applies_placement_once() {
         .unwrap()
         .iter()
         .any(|s| s["ends"][0][2] == 1.));
+}
+#[test]
+fn faithful_mapping_does_not_claim_ifc_accuracy() {
+    let case = fixtures::cases()
+        .into_iter()
+        .find(|c| c.id == "ifc-placed-walls-40")
+        .unwrap();
+    let p = case_packet(&case, "independent-accuracy");
+    assert_eq!(p["recovery"]["certificate_valid"], true);
+    assert_eq!(p["recovery"]["oracle_depth_error"], 0.);
+    assert!((p["source_fidelity"]["expected_area"].as_f64().unwrap() - 0.8).abs() < 1e-8);
+    assert!(
+        (p["source_fidelity"]["prepared_footprint_area"]
+            .as_f64()
+            .unwrap()
+            - 1.)
+            .abs()
+            < 1e-8
+    );
+    assert!(
+        p["source_fidelity"]["expected_boundary_coverage"]
+            .as_f64()
+            .unwrap()
+            < 0.1
+    );
 }
