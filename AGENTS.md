@@ -8,10 +8,16 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
 # Branches, pull requests and cleanup
 
 - Use descriptive task branch names **without `codex/`** for new work.
-- The user explicitly chose to preserve the existing open PRs and their current
-  source branch names until merge: open-bim-drawing #6 and #13, and OCS #4146.
-  Do not close/recreate them merely to rename their branches. This exception is
-  not permission to create new `codex/` branches.
+- For this repository, the default is to work on a task branch, review the diff,
+  run the appropriate checks, merge locally into `main`, and push `main`.
+  A PR is optional: use one for requested independent review, collaboration or
+  a substantial contract change that should be discussed before integration.
+  Do not automatically create a PR for every fix, document or agreed task.
+- This default does not authorize merging contributions into other maintainers'
+  repositories. OCS contributions still use upstream PRs and maintainer review.
+- The user chose to keep existing open PR source names until merge rather than
+  close/recreate PRs just to rename branches. OCS #4146 currently retains that
+  exception. This is not permission to create new `codex/` branches.
 - After a task PR merges, audit and remove its obsolete task branches locally
   and remotely. Check actual integration (including squash/rebase), unique
   material, active worktrees, open PRs, script references and dependency pins
