@@ -114,4 +114,39 @@ current edited state and new generated state; presentation overrides and detache
 geometry need explicit ownership/conflict rules. Source attribution and later
 correspondence can help, but do not by themselves implement merge of local CAD
 edits. This is a design observation, not an implemented feature or a required
-extension of the contour experiment.
+extension of the contour experiment. The separate workflow issue is
+[#14](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/14); #7 keeps
+only generic correspondence and a cross-reference. The proposed CAD realization
+is ordinary host entities in a logical managed-view group, not an XREF. Updating
+that group is a consumer action separate from XRELOAD and ordinary display REGEN.
+
+## Relation to Open BIM Suite's drawing functionality
+
+The earlier frozen reference is 50bae3d. Current Suite source was additionally
+inspected at 957c376ca847b4300e6cbe4eec1c3e2405a856fe (3 December). Its drawing
+code has moved into suite-domain; this was a read-only inspection, no Suite
+build or new parity run.
+
+| Suite capability | Relation to current kernel/issues |
+| --- | --- |
+| plan_at: cuts and visible edges below the plane | Basic current kernel slice, with different attributed output |
+| section_at and view_at: vertical sections/elevation-style views and directional projection | No dedicated complete orientation/crop implementation issue yet; #10 does not add it |
+| ceiling_at: upward/reflected ceiling plans | Another orientation/application recipe gap, not implemented by silhouette detection |
+| structural_at: visible and covered lines, covered output kept separately | #12 qualifies visibility, but explicit hidden-line output/modes still need design |
+| Fill records with material parts and loops | #11 supplies the missing region contract/qualification |
+| hatch_with applies material/standard rules and calls join | #9 plus #11; choosing hatch standards remains consumer/presentation work |
+| join removes shared cut interfaces while retaining separate fills | Explicit architectural policy under #9, not generic duplicate-line deletion |
+| faint/inked output and element filters | Tone/style keys and participation exist in our contract; Suite adapter/policy parity still needs qualification |
+| terrain section closure, reinforcement marks, door/window symbols, grids/levels | Specific geometry/rule or consumer-overlay follow-ups, not all covered by current issues |
+| sheets, dimensions, text, scales and CAD/PDF/SVG export | Application/document/presentation responsibilities, not reasons to put a CAD app in the kernel |
+
+Sources: [Suite cut implementation](https://github.com/OpenAEC-Foundation/open-bim-suite/blob/957c376ca847b4300e6cbe4eec1c3e2405a856fe/crates/suite-domain/src/drawing/cut.rs),
+[hatching and joining](https://github.com/OpenAEC-Foundation/open-bim-suite/blob/957c376ca847b4300e6cbe4eec1c3e2405a856fe/crates/suite-domain/src/drawing/hatching.rs),
+[app orchestration](https://github.com/OpenAEC-Foundation/open-bim-suite/blob/957c376ca847b4300e6cbe4eec1c3e2405a856fe/src/app/common/precut.rs)
+and the README of that revision.
+
+Thus #9/#11 cover an important existing Suite gap, while #1–#3/#8/#10/#12
+also improve/qualify quality rather than simply catch up. #7/#14 are separate
+continuity/editing goals, not established Suite parity requirements. The issue
+set is not yet a complete plan to replace every Suite drawing path. A future
+Suite integration must qualify geometry parity separately from app features.

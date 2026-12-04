@@ -4,3 +4,128 @@ Keep task worktrees inside this repository's `.worktrees/<task>` directory.
 Do not place project source checkouts in the user's `.codex/worktrees` directory.
 Reuse or relocate an existing task worktree rather than creating duplicate work.
 Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers`.
+
+# Branches, pull requests and cleanup
+
+- Use descriptive task branch names **without `codex/`** for new work.
+- The user explicitly chose to preserve the existing open PRs and their current
+  source branch names until merge: open-bim-drawing #6 and #13, and OCS #4146.
+  Do not close/recreate them merely to rename their branches. This exception is
+  not permission to create new `codex/` branches.
+- After a task PR merges, audit and remove its obsolete task branches locally
+  and remotely. Check actual integration (including squash/rebase), unique
+  material, active worktrees, open PRs, script references and dependency pins
+  before deletion. A merged PR is not enough if another dependency still needs
+  otherwise-unreachable commits.
+- Own cleanup includes all task-used repositories/forks. Preserve other tasks'
+  work; report their leftovers and blockers, and delete them only with explicit
+  authorization. Never force-remove a worktree containing unique material.
+- Audit worktrees/branches at resumption, after integration and before completion.
+  State concrete reasons for retained sources, runtimes and compiler caches.
+- Consumer dependencies should pin an immutable tested commit reachable from
+  main, rather than a disposable task branch or floating main. A normal merge
+  can preserve that ancestry; check pins before squash/rebase or ref cleanup.
+
+# Shared Windows build coordination
+
+- Route every finite CPU/RAM-heavy command, including Cargo checks/tests that
+  compile, through `C:/Users/bjorn/.codex/tools/build-slot/build_slot.py`.
+  Necessary work uses `--wait-seconds 3600` from the first request.
+- Read the installed `C:/Users/bjorn/.codex/tools/build-slot/README.md` for current
+  policy and supported chain/OCS adapters. Keep the shared state and CPU/RAM
+  limits; never bypass the runner, edit live queue/lock metadata or stop peers.
+- Keep compiler policy, estimates, profiles, features, targets and caches honest.
+  A serial memory measurement is not a two-compiler-job estimate. Preserve
+  running/queued commands when policy changes; do not cancel/requeue for it.
+- Reuse valid unchanged-source checks. Choose the smallest sufficient gate;
+  do not rebuild OCS/Suite for each core experiment or documentation change.
+  Core fixtures and an independent DXF preview are earlier checks, not a
+  replacement for actual consumer integration qualification.
+- BUSY means a required check remains open; recovery_required is escalated to
+  the authorized build coordinator. Keep indefinite preview servers outside
+  the slot. Apply the user's computer-wide build/storage instructions as well.
+
+# Development viewers
+
+- Never open a project development viewer visibly in the Codex/ChatGPT side panel.
+  Browser verification is background-only with the panel hidden.
+- When asked to start/restart a viewer, start/check the local server as needed
+  and reply with only its clickable URL; the user opens their own browser.
+- Preserve the last accepted served output while qualifying a new candidate.
+  An older prototype viewer is not evidence that a later source revision was
+  browser-tested.
+
+# Project boundary and contracts
+
+- `bim-drawing` is a format-independent headless geometry/projection library.
+  Keep the borrowed evaluated-model API; do not turn it into an all-encompassing
+  IFC/IFCX model or require a CAD document, UI, JavaScript runtime or edit history.
+- `bim-drawing-ifc` owns IFC admission, IFClite preparation, metadata and selection.
+  Prepare geometry once; vary view parameters afterward. Existing range selection
+  excludes whole prepared objects conservatively; it is not selective tessellation.
+- Consumers own CAD materialization/units/layers, document persistence, dimensions,
+  persistent handles, editing, synchronization UI, undo and conflict decisions.
+  Reusable geometric comparison or drawing-policy contracts may live here without
+  importing consumer application dependencies.
+- Source identity, source revision, object occurrence and projection-result identity
+  are distinct. Dense table/triangle/segment indices and snapshot-local identities
+  are not persistent correspondence keys. A GlobalId identifies an object, not
+  every generated line. Preserve source/instance scope and ambiguous-ID diagnostics.
+- Preserve multi-contributor attribution over each emitted span. Do not lose other
+  contributors merely to choose a layer/style or collapse overlapping geometry.
+- Distinguish source geometry, cut regions, projected-area footprints and visible
+  drawing segments. A closed footprint does not prove a solid or closed section.
+  Ring order or a bounding depth range does not supply per-point depth/support.
+- Geometric consolidation and architectural join rules are separate. Do not silently
+  join objects, close real gaps, fill openings, repair open shells or discard valid
+  small features. Any inference/cleanup policy needs explicit tolerances and status.
+- Incomplete/filtered/hidden output is not proof of source deletion. Failed projection
+  or uncertain correspondence must not overwrite the last accepted consumer state
+  or silently redirect an attachment to another object.
+- Keep package/API versions, output/storage-contract versions, generation semantics
+  and future comparison-policy versions separate. Version tags do not establish
+  geometric continuity by themselves.
+- Persisted `OcsLegacyV1` is deliberately frozen. Do not change it, silently upgrade
+  old XREFs, or promise its removal after a few releases without a supported
+  migration or explicit end-of-support decision.
+- Prefer optional, justified contract extensions over mandatory new payloads.
+  New contour attribution, support depth, cut-region output or source features
+  require their own defined semantics and consumer qualification.
+
+# Research, plans and verification
+
+- A request for research, issues or an implementation plan is not a request to
+  implement it or change the production backend. Clearly distinguish proposed
+  types, inspected source/tests and actual executed results.
+- The current production slice is downward line projection. Optional derivation
+  types exist, but retained-evidence requests are not implemented. Do not claim
+  automatic continuity, regions, arbitrary sections or editable-view synchronization
+  merely because a design/issue describes them.
+- Keep provenance/license notices when reusing external code. Prefer calling an
+  existing qualified dependency to copying its implementation; a port needs an
+  explicit applicable licensing route, not a replacement copyright header.
+- Compare against independently specified coverage, attribution and geometry;
+  current line counts/order and generated handles are not universal quality oracles.
+  Use the architectural junction examples, negative cases and continuity scenarios.
+- State versions and source revisions. Do not infer fork/upstream equivalence from
+  package version numbers. Source inspection is not a benchmark or a passed test.
+- Record unrelated upstream CI failures accurately; do not call a full gate green
+  because focused IFC checks passed, or expand the migration with unrelated fixes
+  unless requested. Previously identified unrelated OCS failures were left outside
+  the adoption PR at the user's request.
+
+# Current follow-up routes
+
+- Issues #1–#3: adjacency, silhouettes and ambiguous topology.
+- #7: generic line/feature correspondence; #8: architectural quality fixtures;
+  #9: explicit overlap/junction drawing rules.
+- #10 and `docs/superpowers/plans/2026-12-04-ifclite-contour-evaluation.md`:
+  bounded test-only evaluation of the existing IFClite Rust contour helper.
+  No production input/output contract change is included in that experiment.
+- #11: optional attributed cut regions; #12: visibility and self-occlusion.
+- #14: source-linked editable generated views, local-edit reconciliation and
+  format-neutral persistence. It is separate from #7 and is not an implemented
+  OCS feature. DWG/DXF are legitimate persistence targets; IFCCAD is not a
+  prerequisite, and every format needs its own qualified mapping/roundtrip.
+- Read the relevant design and actual issue state before starting follow-up work;
+  this route list describes the state agreed on 4 December 2026, not completion.
