@@ -8,3 +8,7 @@ docs/provenance/sources/* -text
 
 # Frozen IFC bytes are source-revision evidence.
 *.ifc -text
+
+# These hashes attest original execution bytes, including freeze line endings.
+docs/verification/contour-support/evidence/*.json -text
+docs/verification/contour-support/evidence/consumer/*.json -text
