@@ -1,4 +1,28 @@
 use super::*;
+pub(super) fn outline(c: &SurfaceCatalogue) -> (&'static str, Vec<Vec<P2>>) {
+    use ifc_lite_geometry::projection_outline::{mesh_outline_2d, NoOutline, ProjectionAxis};
+    let positions: Vec<f32> = c
+        .helper
+        .iter()
+        .flat_map(|t| t.points.iter().flatten().map(|&v| v as f32))
+        .collect();
+    let indices: Vec<u32> = (0..positions.len() / 3).map(|i| i as u32).collect();
+    match mesh_outline_2d(&positions, &indices, ProjectionAxis::Z, false) {
+        Ok(o) => (
+            "Contours",
+            o.contours
+                .into_iter()
+                .map(|ring| {
+                    ring.into_iter()
+                        .map(|p| [p[0] as f64, p[1] as f64])
+                        .collect()
+                })
+                .collect(),
+        ),
+        Err(NoOutline::Empty) => ("Empty", vec![]),
+        Err(NoOutline::OverBudget { .. }) => ("OverBudget", vec![]),
+    }
+}
 pub(super) fn build_catalogue(
     r: &ProjectionRequest<'_>,
     scope: GroupScope,
@@ -35,6 +59,7 @@ pub(super) fn build_catalogue(
         scope: scope.clone(),
         depth: r.input.view.depth_metres,
         conversion: 0.,
+        uv_error: 0.,
         mode,
     };
     let mut seen = BTreeMap::<Vec<u64>, usize>::new();
@@ -106,12 +131,15 @@ pub(super) fn build_catalogue(
                 },
             });
             for h in clipped(points, parent, mode, c.depth) {
-                for v in h.points.iter().flatten() {
+                for (axis, v) in h.points.iter().flatten().enumerate() {
                     let f = *v as f32;
                     if !f.is_finite() {
                         return Err(ProbeFailure::NumericallyUnresolved);
                     }
                     c.conversion = c.conversion.max((f as f64 - *v).abs());
+                    if axis % 3 < 2 {
+                        c.uv_error = c.uv_error.max((f as f64 - *v).abs());
+                    }
                 }
                 c.helper.push(h);
             }

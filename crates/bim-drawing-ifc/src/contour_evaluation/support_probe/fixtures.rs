@@ -12,6 +12,7 @@ pub(super) struct Batch {
 }
 #[derive(Clone, Debug)]
 pub(super) struct Scene {
+    pub revision: String,
     pub positions: Vec<Vec<f64>>,
     pub indices: Vec<Vec<u32>>,
     pub sources: Vec<SourceSnapshot>,
@@ -27,6 +28,7 @@ impl Scene {
             value: value.into(),
         };
         Self {
+            revision: "support-fixture-v1".into(),
             positions: vec![vec![0., 0., 3., 2., 0., 1., 2., 1., 1., 0., 1., 3.]],
             indices: vec![vec![0, 1, 2, 0, 2, 3]],
             sources: vec![SourceSnapshot {
@@ -82,6 +84,63 @@ impl Scene {
                 .collect(),
         }
     }
+    pub fn from_case(case: &super::super::ProbeCase) -> Self {
+        let borrowed = super::super::baseline::scene(case);
+        Self::copy(&borrowed)
+    }
+    pub fn copy(scene: &dyn ProjectionScene) -> Self {
+        let frame = scene.frame();
+        Self {
+            revision: scene.revision().into(),
+            frame_id: frame.coordinate_system.into(),
+            origin: frame.origin_metres,
+            sources: (0..scene.source_count())
+                .map(|i| {
+                    let s = scene.source(SourceHandle(i)).unwrap();
+                    SourceSnapshot {
+                        identity: s.identity.into(),
+                        revision: s.revision.into(),
+                    }
+                })
+                .collect(),
+            objects: (0..scene.object_count())
+                .map(|i| {
+                    let o = scene.object(ObjectHandle(i)).unwrap();
+                    SourceObject {
+                        source: SourceIndex(o.source.0),
+                        identity: o.identity.into(),
+                    }
+                })
+                .collect(),
+            positions: (0..scene.mesh_count())
+                .map(|i| match scene.mesh(MeshHandle(i)).unwrap().positions {
+                    PositionBuffer::F32(p) => p.iter().map(|&v| v as f64).collect(),
+                    PositionBuffer::F64(p) => p.to_vec(),
+                })
+                .collect(),
+            indices: (0..scene.mesh_count())
+                .map(|i| scene.mesh(MeshHandle(i)).unwrap().indices.to_vec())
+                .collect(),
+            batches: (0..scene.batch_count())
+                .map(|i| {
+                    let b = scene.batch(BatchHandle(i)).unwrap();
+                    Batch {
+                        mesh: b.mesh.0,
+                        object: b.object.0,
+                        triangles: b.triangles,
+                        placement: b.placement,
+                        project: b.participation.project,
+                        occlude: b.participation.occlude,
+                        style: b.presentation.projected_style.map(str::to_owned),
+                        part: b.part.map(|p| match p {
+                            IdentityRef::Persistent(p) => format!("{}:{}", p.scheme, p.value),
+                            IdentityRef::SnapshotLocal(s) => s.into(),
+                        }),
+                    }
+                })
+                .collect(),
+        }
+    }
 }
 fn borrow(p: &PersistentId) -> PersistentIdRef<'_> {
     PersistentIdRef {
@@ -89,9 +148,16 @@ fn borrow(p: &PersistentId) -> PersistentIdRef<'_> {
         value: &p.value,
     }
 }
+pub(super) fn crossing_ramps() -> Scene {
+    let mut s = Scene::ramp();
+    s.positions[0].extend([0., 0., 1., 2., 0., 3., 2., 1., 3., 0., 1., 1.]);
+    s.indices[0].extend([4, 5, 6, 4, 6, 7]);
+    s.batches[0].triangles = 0..4;
+    s
+}
 impl ProjectionScene for Scene {
     fn revision(&self) -> &str {
-        "support-fixture-v1"
+        &self.revision
     }
     fn frame(&self) -> SceneFrameRef<'_> {
         SceneFrameRef {

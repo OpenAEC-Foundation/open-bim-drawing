@@ -1,6 +1,7 @@
 //! Test-only geometric support recovery, not opaque overlay causation.
 mod catalogue;
 mod fixtures;
+mod lift;
 use bim_drawing::{input::*, output::*};
 use std::collections::BTreeMap;
 
@@ -73,6 +74,7 @@ struct SurfaceCatalogue {
     scope: GroupScope,
     depth: f64,
     conversion: f64,
+    uv_error: f64,
     mode: OutlineInputMode,
 }
 
