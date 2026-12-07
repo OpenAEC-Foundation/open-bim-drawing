@@ -192,7 +192,10 @@ impl PreparedPlan<'_> {
                 locals: &self.locals,
                 persistent: &self.persistent,
             };
-            bim_drawing::validate_request(&request(self, &full, result_id, view_id, options))?;
+            bim_drawing::validate_request_with_profile(
+                &request(self, &full, result_id, view_id, options),
+                profile,
+            )?;
         }
         let selected = Scene {
             model: self.model,

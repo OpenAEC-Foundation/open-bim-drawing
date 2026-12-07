@@ -26,6 +26,12 @@ fn positive(x: f64) -> bool {
     x.is_finite() && x > 0.
 }
 pub(crate) fn validate(r: &ProjectionRequest<'_>) -> Result<(), ProjectionFailure> {
+    validate_profile(r, ProjectionProfile::SharedV2)
+}
+pub(crate) fn validate_profile(
+    r: &ProjectionRequest<'_>,
+    profile: ProjectionProfile,
+) -> Result<(), ProjectionFailure> {
     let s = r.input.scene;
     let v = r.input.view;
     let o = r.input.options;
@@ -153,6 +159,14 @@ pub(crate) fn validate(r: &ProjectionRequest<'_>) -> Result<(), ProjectionFailur
             return err(
                 "input.unsupported_request",
                 "Seam groups are not implemented",
+            );
+        }
+        if profile != ProjectionProfile::ObjectScopedV3
+            && s.adjacency_group(BatchHandle(i)).is_some()
+        {
+            return err(
+                "input.unsupported_request",
+                "Adjacency partitions require ObjectScopedV3",
             );
         }
         let m = s.mesh(b.mesh).unwrap();

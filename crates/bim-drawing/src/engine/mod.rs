@@ -19,11 +19,21 @@ pub(crate) fn length([a, b]: [[f64; 3]; 2]) -> f64 {
 }
 use crate::{input::*, output::*, validate::failure};
 pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
+    project_scoped(r, false)
+}
+pub(crate) fn project_object_scoped(r: &ProjectionRequest<'_>) -> ProjectionResult {
+    project_scoped(r, true)
+}
+fn project_scoped(r: &ProjectionRequest<'_>, per_object: bool) -> ProjectionResult {
     let s = r.input.scene;
     let mut t = source::build_tables(s);
     let stage = cut::cut(r, &mut t)?;
     let mut diagnostics = stage.diagnostics;
-    let projected = edges::feature_edges(r, &mut t)?;
+    let projected = if per_object {
+        edges::feature_edges_with_scope(r, &mut t, true)?
+    } else {
+        edges::feature_edges(r, &mut t)?
+    };
     diagnostics.extend(projected.diagnostics);
     let visible = visibility::visible(r, projected.segments)?;
     diagnostics.extend(visible.stage.diagnostics);
@@ -36,7 +46,7 @@ pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
         diagnostics,
         visible.evaluation,
         "downward-plan",
-        "2",
+        if per_object { "3" } else { "2" },
     )
 }
 

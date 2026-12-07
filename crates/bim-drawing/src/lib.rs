@@ -10,6 +10,13 @@ mod validate;
 pub fn validate_request(request: &ProjectionRequest<'_>) -> Result<(), ProjectionFailure> {
     validate::validate(request)
 }
+/// Validate explicit version-bound capabilities without running projection.
+pub fn validate_request_with_profile(
+    request: &ProjectionRequest<'_>,
+    profile: input::ProjectionProfile,
+) -> Result<(), ProjectionFailure> {
+    validate::validate_profile(request, profile)
+}
 /// Validate and project a frozen scene into a downward floor plan.
 ///
 /// Empty output is a valid complete result. Unsupported crop, seam, evidence or
@@ -25,9 +32,10 @@ pub fn project_with_profile(
     request: ProjectionRequest<'_>,
     profile: input::ProjectionProfile,
 ) -> ProjectionResult {
-    validate::validate(&request)?;
+    validate::validate_profile(&request, profile)?;
     match profile {
         input::ProjectionProfile::SharedV2 => engine::project(&request),
         input::ProjectionProfile::OcsLegacyV1 => engine::legacy_ocs::project(&request),
+        input::ProjectionProfile::ObjectScopedV3 => engine::project_object_scoped(&request),
     }
 }

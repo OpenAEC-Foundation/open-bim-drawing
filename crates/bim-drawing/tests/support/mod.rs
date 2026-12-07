@@ -11,6 +11,7 @@ pub struct Batch {
     pub seam: Option<SeamGroup>,
 }
 pub struct FixtureScene {
+    pub adjacency_groups: Vec<Option<AdjacencyGroup>>,
     pub sources: Vec<(String, String)>,
     pub object_sources: Vec<usize>,
     pub materials: Vec<(usize, String)>,
@@ -153,6 +154,7 @@ impl FixtureScene {
     }
     pub fn empty() -> Self {
         Self {
+            adjacency_groups: vec![],
             sources: vec![("S".into(), "1".into())],
             object_sources: vec![0],
             materials: vec![(0, "concrete".into())],
@@ -243,6 +245,9 @@ impl FixtureScene {
     }
 }
 impl ProjectionScene for FixtureScene {
+    fn adjacency_group(&self, batch: BatchHandle) -> Option<AdjacencyGroup> {
+        self.adjacency_groups.get(batch.0).copied().flatten()
+    }
     fn revision(&self) -> &str {
         "1"
     }

@@ -1,5 +1,6 @@
 // Suite/OCS scene-level welded adjacency, adapted to borrowed batches and f64.
 // Modified 2026-12-01 for occurrence handling and direct attribution.
+// Modified 2026-12-07 with opt-in object/declared-partition adjacency for V3.
 // LGPL-3.0-or-later; see docs/provenance/first-floor-plan-slice.md.
 use super::*;
 use std::collections::BTreeMap;
@@ -21,7 +22,9 @@ pub(crate) fn clip([a, b]: [[f64; 3]; 2], depth: f64) -> Option<[[f64; 3]; 2]> {
 struct Face {
     c: [[f64; 3]; 3],
     batches: Vec<usize>,
+    scope: AdjacencyScope,
 }
+type AdjacencyScope = Option<(usize, Option<usize>)>;
 struct Edge {
     ends: [[f64; 3]; 2],
     normal: [f64; 3],
@@ -35,6 +38,13 @@ pub(crate) fn feature_edges(
     r: &ProjectionRequest<'_>,
     tables: &mut source::SourceTables,
 ) -> Result<StageOutput, ProjectionFailure> {
+    feature_edges_with_scope(r, tables, false)
+}
+pub(crate) fn feature_edges_with_scope(
+    r: &ProjectionRequest<'_>,
+    tables: &mut source::SourceTables,
+    per_object: bool,
+) -> Result<StageOutput, ProjectionFailure> {
     let mut occurrences = BTreeMap::new();
     for i in 0..r.input.scene.batch_count() {
         let b = r.input.scene.batch(BatchHandle(i)).unwrap();
@@ -47,12 +57,19 @@ pub(crate) fn feature_edges(
             .map(|v| if v == 0. { 0 } else { v.to_bits() })
             .collect();
         let mesh = r.input.scene.mesh(b.mesh).unwrap();
+        let scope = per_object.then(|| {
+            (
+                b.object.0,
+                r.input.scene.adjacency_group(BatchHandle(i)).map(|g| g.0),
+            )
+        });
         for t in b.triangles.clone() {
             let f = occurrences
-                .entry((b.object.0, b.mesh.0, t, placement.clone()))
+                .entry((scope, b.object.0, b.mesh.0, t, placement.clone()))
                 .or_insert_with(|| Face {
                     c: cut::triangle(r, &b, &mesh, t),
                     batches: vec![],
+                    scope,
                 });
             f.batches.push(i);
         }
@@ -70,9 +87,9 @@ pub(crate) fn feature_edges(
         let delta = [p[0], p[1], -p[2]];
         std::array::from_fn(|k| (delta[k] / snap + phase[k] + 0.5).floor() as i64)
     };
-    let mut map: BTreeMap<([i64; 3], [i64; 3]), Edge> = BTreeMap::new();
+    let mut map: BTreeMap<(AdjacencyScope, [i64; 3], [i64; 3]), Edge> = BTreeMap::new();
     let mut diagnostics = vec![];
-    for Face { c, batches } in occurrences.into_values() {
+    for Face { c, batches, scope } in occurrences.into_values() {
         let lo = c.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
         let hi = c.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
         if hi < 0. || lo > r.input.view.depth_metres {
@@ -108,7 +125,7 @@ pub(crate) fn feature_edges(
             let (a, b) = (c[k], c[(k + 1) % 3]);
             let (ka, kb) = (key(a), key(b));
             let id = if ka <= kb { (ka, kb) } else { (kb, ka) };
-            let e = map.entry(id).or_insert_with(|| Edge {
+            let e = map.entry((scope, id.0, id.1)).or_insert_with(|| Edge {
                 ends: [a, b],
                 normal: n,
                 faces: 0,
@@ -127,7 +144,7 @@ pub(crate) fn feature_edges(
         }
     }
     let mut segments = vec![];
-    for e in map.into_values() {
+    for ((scope, _, _), e) in map {
         if e.faces > 2 || e.ambiguous_winding {
             diagnostics.push(Diagnostic {
                 code: "derivation.ambiguous_topology".into(),
@@ -139,7 +156,16 @@ pub(crate) fn feature_edges(
                 .into(),
                 severity: Severity::Warning,
                 stage: DiagnosticStage::Derivation,
-                target: DiagnosticTarget::Global,
+                target: match scope {
+                    Some((object, _)) => {
+                        let object = &tables.objects[object];
+                        DiagnosticTarget::Object(ObjectKey {
+                            source: tables.sources[object.source.0].identity.clone(),
+                            identity: object.identity.clone(),
+                        })
+                    }
+                    None => DiagnosticTarget::Global,
+                },
             });
         }
         if e.faces != 1 && !e.sharp {

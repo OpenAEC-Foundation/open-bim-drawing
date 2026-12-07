@@ -1,12 +1,15 @@
 use std::ops::Range;
 
 /// Versioned geometry semantics. Legacy is frozen for already persisted OCS
-/// references; new drawings should use SharedV2. Unsupported legacy inputs fail.
+/// references. SharedV2 remains the API default; object-isolated generation is
+/// available through explicit ObjectScopedV3 selection. Unsupported inputs fail.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProjectionProfile {
     #[default]
     SharedV2,
     OcsLegacyV1,
+    /// Object-scoped adjacency with explicit optional within-object partitions.
+    ObjectScopedV3,
 }
 
 // Dense, zero-based indices into one frozen scene. Never persistent identities.
@@ -24,6 +27,12 @@ pub struct BatchHandle(pub usize);
 // Scene-local group label; not an index into a separate table.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 pub struct SeamGroup(pub usize);
+
+/// Scene-local adjacency partition inside one object occurrence. Equal labels
+/// connect ranges; different labels (including None) separate them. This is not
+/// a closed-shell proof, a persistent feature ID, or cross-object join intent.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+pub struct AdjacencyGroup(pub usize);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 pub struct PersistentIdRef<'a> {
@@ -125,6 +134,11 @@ pub struct BatchRef<'a> {
 /// Source identity is persistent; object keys are scoped to that source. Dense
 /// handles and snapshot-local identities are never cross-result matching keys.
 pub trait ProjectionScene: Sync {
+    /// Optional explicit topology partition. Render buffers/materials/parts do
+    /// not imply partitions. Only ObjectScopedV3 currently supports this input.
+    fn adjacency_group(&self, _batch: BatchHandle) -> Option<AdjacencyGroup> {
+        None
+    }
     fn revision(&self) -> &str;
     fn frame(&self) -> SceneFrameRef<'_>;
 
