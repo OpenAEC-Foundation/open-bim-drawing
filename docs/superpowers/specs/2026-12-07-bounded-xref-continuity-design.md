@@ -47,10 +47,23 @@ or a Suite integration. Those remain separate work.
 - That adapter's source/frame labels derive from the supplied name. Basenames
   alone must not become the persistent namespace for comparison.
 
-OCS implementation must select one fresh upstream baseline and remap these file
-locations before editing. A default-branch fetch of the old loader/module paths
-returned 404 during this audit; the adoption checkout is evidence of that
-revision, not a claim that every path still exists upstream.
+During plan publication the user pointed to [Hakan's response on OCS #4147](https://github.com/HakanSeven12/OpenCADStudio/issues/4147#issuecomment-7480388940).
+The split is implemented in commit `ba49050506fbde8f362162253dbe315afa4fde71`:
+`crates/ocs_ifc/src/{lib.rs,prepared_loader.rs,shared_projection.rs,source.rs}`
+now owns the adapter, with `ocs_io` re-exporting it as `ifc_plan`. The inspected
+`ocs_ifc/Cargo.toml` directly depends only on the two drawing crates, document,
+sha2, log and getrandom; serde_json is a dev dependency. Its document pin is
+`8742935edd714e3b500f5196c142c7c7cd0409a9`, not the adoption checkout's old pin.
+This explains the old loader/module path 404s; no old/new codec equivalence is
+assumed.
+
+Use `cargo test -p ocs_ifc --locked` for adapter/materialization checks before
+the still necessary `ocs_io` XREF tests and app-level `io_tests::xref_ifc_probe`.
+This is inspected source and a maintainer-provided route, not a locally measured
+build-time reduction. Handles/persistence/reload remain in `ocs_io`; the broader
+shared XREF/XCLIP owned-object split was explicitly not part of this change.
+Implementation must freeze an upstream baseline containing this split, then
+check its exact paths, document pin and toolchain before editing.
 
 ## Responsibilities
 
@@ -65,6 +78,8 @@ allocates handles, checks attachment semantics, reports unresolved references,
 and commits reloads transactionally. A line match is a candidate for handle reuse,
 not permission to transfer every possible attachment. DWG and DXF are supported
 persistence targets to qualify; IFCCAD is not a prerequisite.
+Keep the headless materialization/snapshot capture in `ocs_ifc`, and host-specific
+snapshot storage, handle allocation, bootstrap and reload in `ocs_io`.
 
 ## Snapshot and source scope
 

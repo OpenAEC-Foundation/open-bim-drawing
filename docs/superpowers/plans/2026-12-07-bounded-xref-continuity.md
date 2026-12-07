@@ -84,10 +84,13 @@ endpoint_errors_metres: [f64; 2] }`, and reasons for each unmatched, ambiguous o
 ineligible line. Indices are local to the specified comparison views, never handles.
 `EndpointOrientation` is `Preserved` or `Reversed`. No split/move result is implied.
 
-OCS-local interfaces (in the new `io/xref/ifc_slice/continuity/` module):
+OCS-local interfaces (headless capture in `ocs_ifc`, host operations in the new
+`ocs_io::io::xref::ifc_slice::continuity` module):
 
 ```rust
-fn capture_view(input: &ProjectedCadSlice) -> Result<ComparisonView, ContinuityError>;
+// ocs_ifc::comparison (public within the adapter API)
+fn capture_view(input: &ProjectedCadSlice) -> Result<ComparisonView, ComparisonCaptureError>;
+// ocs_io::io::xref::ifc_slice::continuity
 fn read_snapshot(doc: &Document, block: Handle)
     -> Result<Option<SavedIfcXrefSnapshotV1>, ContinuityError>;
 fn stage_reload(previous: &SavedIfcXrefSnapshotV1, next: ProjectedCadSlice)
@@ -159,27 +162,32 @@ under `ComparisonPolicy::unchanged_visible_v1()`.
 
 ### Task 3: Capture OCS's displayed strokes with durable source scope
 
-**Files (adoption-layout anchors, remap to chosen upstream baseline):**
-`crates/ocs_io/src/ifc_plan/{prepared_loader.rs,shared_projection.rs,mod.rs}`;
-`crates/ocs_io/src/io/xref/ifc_slice.rs`; create
-`crates/ocs_io/src/io/xref/ifc_slice/continuity/{mod.rs,capture.rs,capture_tests.rs}`.
+**Files (split verified at OCS `ba49050506fbde8f362162253dbe315afa4fde71`):**
+Modify `crates/ocs_ifc/src/{prepared_loader.rs,shared_projection.rs,lib.rs}`;
+create `crates/ocs_ifc/src/{comparison.rs,comparison_tests.rs}`. Modify
+`crates/ocs_io/src/io/xref/ifc_slice.rs`; create host glue
+`crates/ocs_io/src/io/xref/ifc_slice/continuity/mod.rs`.
 
 **Consumes:** Core `ComparisonView`. **Produces:** `ProjectedCadSlice` and
 `capture_view`, with per-block persistent token and original context stamps.
 
 - [ ] Freeze one clean upstream baseline in the existing consumer checkout,
-  preserving historical prototype/Suite sources. Locate the actual current
-  adapter/materializer, XREF/save/undo hooks and codecs; record paths/revisions.
+  containing the `ocs_ifc` split, preserving historical prototype/Suite sources.
+  Locate the actual current XREF/save/undo hooks and codecs; record revisions.
+  Verify `ocs_ifc` still has no UI/GPU/solid dependency path. Do not copy the
+  adapter back into `ocs_io` or pull host/session types into `ocs_ifc`.
 - [ ] Write capture tests for two same-basename IFC attachments, two occurrences,
   one block with multiple inserts, source relocation, frame rebasing, full-span
   multi-source union and cut precedence. Assert actual CAD endpoints in world
   metres, full attribution and no cross-XREF namespace match.
-- [ ] Run the focused OCS IFC capture tests; confirm the new capture API fails.
+- [ ] Run `cargo test -p ocs_ifc --locked` through the runner; confirm the new
+  capture API fails. Capture assertions live in this headless crate, not in
+  tests that require the complete host dependency graph.
 - [ ] Preserve the projection report through materialization, supplying the
   persistent block scope at preparation time or an explicit validated remap.
   Mark unqualified collapsed/partial attributions ineligible. Do not rewrite the
   frozen v1/v2 source-key calculation, and keep IFC2PLAN's CAD output unchanged.
-- [ ] Run focused tests, including existing CAD parity/source/unit tests; require
+- [ ] Run the adapter tests, including existing CAD parity/source/unit tests; require
   pass and commit `feat: capture attributed IFC XREF comparison snapshots`.
 
 ### Task 4: Prove and implement snapshot persistence
@@ -283,7 +291,10 @@ actual reload summary/preview UI, locale entries and `docs/ifc-projection.md`.
   only if this baseline matches its qualified route, and disclose unrelated CI.
 - [ ] Obtain one fresh whole-change review, fix important findings, integrate
   reviewed core commits to main, then pin their immutable SHA in OCS and verify
-  the final pins. Submit the OCS upstream PR; no maintainer merge is assumed.
+  the final pins in both `crates/ocs_ifc/Cargo.toml` (two drawing crates) and
+  `crates/ocs_io/Cargo.toml` (direct core dependency), plus Cargo.lock. Avoid
+  accidentally resolving two core revisions. Submit the OCS upstream PR; no
+  maintainer merge is assumed.
 
 ### Task 7: Gate the subsequent #1 delivery
 
@@ -329,17 +340,24 @@ read current runner policy; preserve compiler settings and specify an honest
 estimate only with matching context/evidence. Every required check waits 3600s
 from its first request. Never cancel/requeue just to adopt a different estimate.
 
-The focused OCS entry point, from the frozen consumer checkout, is:
+Use these staged OCS entry points from the frozen consumer checkout. Hakan
+confirmed the split in [#4147](https://github.com/HakanSeven12/OpenCADStudio/issues/4147#issuecomment-7480388940),
+and the manifest/lib were inspected at `ba49050506fbde8f362162253dbe315afa4fde71`:
 
 ```powershell
+python C:/Users/bjorn/.codex/tools/build-slot/build_slot.py run --wait-seconds 3600 --label "OCS: headless IFC adapter" -- cargo test -p ocs_ifc --locked
 python C:/Users/bjorn/.codex/tools/build-slot/build_slot.py run --wait-seconds 3600 --label "OCS: IFC continuity" -- cargo test --locked -p ocs_io --lib ifc_slice
 ```
 
-Task 3 must record the baseline's actual root command-driver IFC probe selectors
-and native/WASM checks before implementation; module paths and feature gates
-can change upstream. Do not assume a targeted `ocs_io` build has a small cold
-dependency graph. The expensive integration gate follows headless correctness
-and persistence checks, not every core edit.
+Task 3 must record the baseline's runnable selector for the app-level
+`io_tests::xref_ifc_probe` family and its native/WASM checks before implementation;
+module paths and feature gates can change upstream. Other existing XREF selectors
+from the maintainer response are `cargo test -p ocs_io ifc_` and
+`compatibility_tests`; the new continuity tests must be included explicitly.
+Do not assume a targeted `ocs_io` build has a small cold dependency graph. The
+new headless adapter command reduces the earlier loop; it does not qualify
+handles, saved snapshots, reload or undo. No local speed measurement was made
+while writing this plan, and the broader XREF/XCLIP split is not a prerequisite.
 
 ## Plan self-review and publication
 
