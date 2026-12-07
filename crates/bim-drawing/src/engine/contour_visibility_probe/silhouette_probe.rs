@@ -318,3 +318,61 @@ fn invalid_topology_and_budget_refuse_instead_of_empty() {
     assert!(with_request(&p, |r| derive(r, CANDIDATE_LIMIT)).is_err());
     assert!(with_request(&fixture("ramp"), |r| derive(r, 0)).is_err());
 }
+#[test]
+fn three_face_and_snapped_edge_diagnoses_are_independent() {
+    for (positions, indices, triangles, reason) in [
+        (
+            vec![0., 0., 3., 2., 0., 3., 0., 1., 3., 0., -1., 3., 0., 0., 2.],
+            vec![0, 1, 2, 1, 0, 3, 0, 1, 4],
+            3,
+            "Unsupported: more than two incident faces",
+        ),
+        (
+            vec![0., 0., 3., 0.00001, 0., 3., 0., 1., 3.],
+            vec![0, 1, 2],
+            1,
+            "Unsupported: snapped degenerate edge",
+        ),
+    ] {
+        let mut p = control();
+        p["scene"]["meshes"][0]["positions"] = json!(positions);
+        p["scene"]["meshes"][0]["indices"] = json!(indices);
+        p["scene"]["batches"][0]["triangles"] = json!([0, triangles]);
+        assert_eq!(
+            with_request(&p, |r| derive(r, CANDIDATE_LIMIT)).unwrap_err(),
+            reason
+        );
+    }
+}
+#[test]
+fn winding_and_order_independently_preserve_classification_and_support() {
+    for id in ["ring-hole", "ramp", "horizontal-cylinder-24"] {
+        let p = fixture(id);
+        let original = with_request(&p, |r| {
+            comparison::signature(r, &derive(r, CANDIDATE_LIMIT).unwrap()).unwrap()
+        });
+        for reverse in [false, true] {
+            let mut transformed = p.clone();
+            for mesh in transformed["scene"]["meshes"].as_array_mut().unwrap() {
+                let indices = mesh["indices"].as_array_mut().unwrap();
+                if reverse {
+                    for t in indices.as_chunks_mut::<3>().0 {
+                        t.swap(0, 2);
+                    }
+                } else {
+                    *indices = indices
+                        .as_chunks::<3>()
+                        .0
+                        .iter()
+                        .rev()
+                        .flat_map(|t| t.to_vec())
+                        .collect();
+                }
+            }
+            let actual = with_request(&transformed, |r| {
+                comparison::signature(r, &derive(r, CANDIDATE_LIMIT).unwrap()).unwrap()
+            });
+            assert_eq!(original, actual, "{id}, reverse={reverse}");
+        }
+    }
+}

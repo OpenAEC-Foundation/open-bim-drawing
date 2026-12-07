@@ -2,6 +2,21 @@ use super::*;
 mod execution;
 mod figures;
 type Line = [[f64; 2]; 2];
+pub(super) fn signature(r: &ProjectionRequest<'_>, cs: &[Candidate]) -> Option<Vec<String>> {
+    if !cs.iter().all(|c| support_valid(r, c)) {
+        return None;
+    }
+    let mut result=cs.iter().map(|c|{
+        let mut ends=c.ends.map(|p|p.map(bits));ends.sort();
+        let mut faces=c.faces.iter().map(|f|{
+            let mut points=f.points.map(|p|p.map(bits));points.sort();
+            json!({"object":f.object,"mesh":f.mesh,"points":points,"declarations":f.declarations,"placement":{"scale":f.placement.metres_per_unit,"linear":f.placement.linear,"translation":f.placement.translation_metres}}).to_string()
+        }).collect::<Vec<_>>();faces.sort();
+        json!({"ends":ends,"kinds":c.kinds,"faces":faces}).to_string()
+    }).collect::<Vec<_>>();
+    result.sort();
+    Some(result)
+}
 fn on_segment(p: P3, line: [P3; 2]) -> bool {
     let d: P3 = std::array::from_fn(|k| line[1][k] - line[0][k]);
     let n = d.iter().map(|x| x * x).sum::<f64>();
@@ -210,6 +225,18 @@ fn source_certificate_requires_all_incident_faces() {
             !support_valid(r, &c),
             "omitting one source face is not complete attribution"
         );
+    });
+}
+#[test]
+fn transformed_candidate_signature_rejects_lost_incident_support() {
+    with_request(&fixture("horizontal-cylinder-24"), |r| {
+        let mut cs = derive(r, CANDIDATE_LIMIT).unwrap();
+        cs.iter_mut()
+            .find(|c| c.faces.len() == 2)
+            .unwrap()
+            .faces
+            .pop();
+        assert!(signature(r, &cs).is_none());
     });
 }
 #[test]
