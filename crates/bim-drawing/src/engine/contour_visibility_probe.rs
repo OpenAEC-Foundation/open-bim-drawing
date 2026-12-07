@@ -1,4 +1,5 @@
 //! Private test packet seam, not a public provider or ProjectedView.
+mod silhouette_probe;
 use super::*;
 use serde_json::{json, Value};
 fn list(v: &Value, max: usize) -> Result<&Vec<Value>, String> {
