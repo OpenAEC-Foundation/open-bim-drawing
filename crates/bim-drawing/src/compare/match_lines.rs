@@ -125,6 +125,10 @@ fn changed_presentation(a: &ComparisonLine, b: &ComparisonLine) -> bool {
             != b.contributors.iter().collect::<HashSet<_>>()
 }
 
+fn coordinate(lines: &[ComparisonLine], oriented: usize, axis: usize) -> f64 {
+    lines[oriented / 2].ends_metres[(axis / 2) ^ (oriented % 2)][axis % 2]
+}
+
 pub(super) fn compare(
     previous: &ComparisonView,
     current: &ComparisonView,
@@ -133,10 +137,10 @@ pub(super) fn compare(
     let tolerance = policy.endpoint_tolerance_metres;
     let old_eligibility = eligibility(previous, tolerance);
     let new_eligibility = eligibility(current, tolerance);
-    // Both endpoints are indexed so orientation and near-vertical endpoint
-    // ordering do not affect candidate discovery. Membership is still checked
-    // by exact Euclidean residuals, not an equality bucket or nearest neighbour.
-    let mut index: HashMap<StrokeKey, Vec<(f64, usize)>> = HashMap::new();
+    // Index all four endpoint coordinates, in both orientations. Choose the
+    // narrowest coordinate window per query: vertical runs and shared first
+    // points must not force a quadratic scan. Exact residuals still decide.
+    let mut index: HashMap<StrokeKey, [Vec<usize>; 4]> = HashMap::new();
     for (i, line) in current
         .lines
         .iter()
@@ -144,12 +148,18 @@ pub(super) fn compare(
         .filter(|(i, _)| new_eligibility[*i].is_none())
     {
         let bucket = index.entry(key(line)).or_default();
-        for end in line.ends_metres {
-            bucket.push((end[0], i));
+        for axis in bucket {
+            axis.extend([i * 2, i * 2 + 1]);
         }
     }
     for bucket in index.values_mut() {
-        bucket.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (axis, sorted) in bucket.iter_mut().enumerate() {
+            sorted.sort_unstable_by(|a, b| {
+                coordinate(&current.lines, *a, axis)
+                    .total_cmp(&coordinate(&current.lines, *b, axis))
+                    .then(a.cmp(b))
+            });
+        }
     }
     let mut old_degree = vec![0usize; previous.lines.len()];
     let mut new_degree = vec![0usize; current.lines.len()];
@@ -164,13 +174,27 @@ pub(super) fn compare(
         let Some(bucket) = index.get(&key(line)) else {
             continue;
         };
-        let x = line.ends_metres[0][0];
-        // Difference predicates avoid rounding an x +/- tolerance bucket bound
-        // inward. The residual and candidate gates use the same subtraction.
-        let start = bucket.partition_point(|(p, _)| *p < x && x - *p > tolerance);
-        let end = bucket.partition_point(|(p, _)| *p <= x || *p - x <= tolerance);
+        // Difference predicates avoid rounding a coordinate +/- tolerance bound
+        // inward. Their subtraction agrees with the exact residual check.
+        let (axis, start, end) = (0..4)
+            .map(|axis| {
+                let x = line.ends_metres[axis / 2][axis % 2];
+                let sorted = &bucket[axis];
+                let start = sorted.partition_point(|id| {
+                    let p = coordinate(&current.lines, *id, axis);
+                    p < x && x - p > tolerance
+                });
+                let end = sorted.partition_point(|id| {
+                    let p = coordinate(&current.lines, *id, axis);
+                    p <= x || p - x <= tolerance
+                });
+                (axis, start, end)
+            })
+            .min_by_key(|(_, start, end)| end - start)
+            .unwrap();
         let mut seen = HashSet::new();
-        for &(_, j) in &bucket[start..end] {
+        for &oriented in &bucket[axis][start..end] {
+            let j = oriented / 2;
             if !seen.insert(j) {
                 continue;
             }

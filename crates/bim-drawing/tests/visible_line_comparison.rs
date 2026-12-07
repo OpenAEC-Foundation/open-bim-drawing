@@ -267,3 +267,26 @@ fn coincident_equal_object_ids_in_different_sources_remain_independent() {
         );
     }
 }
+
+#[test]
+fn spatial_index_handles_vertical_runs_and_shared_endpoints_without_all_pairs() {
+    let mut many = revised();
+    for shared_origin in [false, true] {
+        many.lines = (0..10000)
+            .map(|i| {
+                if shared_origin {
+                    let angle = i as f64 * std::f64::consts::TAU / 10000.;
+                    line([[0., 0.], [angle.cos() * 10., angle.sin() * 10.]])
+                } else {
+                    line([[0., i as f64 * 10.], [0., i as f64 * 10. + 5.]])
+                }
+            })
+            .collect();
+        let report = compare(&many, &many);
+        assert_eq!(report.matches.len(), 10000);
+        assert!(
+            report.candidate_pairs <= 20000,
+            "source/spatial index must avoid quadratic enumeration"
+        );
+    }
+}
