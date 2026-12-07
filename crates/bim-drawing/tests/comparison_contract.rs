@@ -59,7 +59,7 @@ fn reject_invalid_comparison_view() {
 
 #[test]
 fn reject_invalid_policy() {
-    for tolerance in [0., -1., f64::NAN, f64::INFINITY] {
+    for tolerance in [0., -1., f64::NAN, f64::INFINITY, 0.001] {
         let mut policy = ComparisonPolicy::unchanged_visible_v1();
         policy.endpoint_tolerance_metres = tolerance;
         assert_eq!(

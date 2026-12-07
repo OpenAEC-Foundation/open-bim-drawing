@@ -109,6 +109,8 @@ pub struct GenerationPair {
 #[derive(Clone, Debug)]
 pub struct ComparisonPolicy {
     pub identity: RevisionedId,
+    /// Fixed at 1e-6 for unchanged-visible-line/1. Another numerical equality
+    /// policy needs its own qualified version, not the same audit identity.
     pub endpoint_tolerance_metres: f64,
     /// Explicit semantic pairs; no package-version or wildcard compatibility.
     pub allowed_generation_pairs: Vec<GenerationPair>,

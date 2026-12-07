@@ -204,6 +204,7 @@ pub(super) fn pair(
         || policy.identity.revision != "1"
         || !policy.endpoint_tolerance_metres.is_finite()
         || policy.endpoint_tolerance_metres <= 0.
+        || policy.endpoint_tolerance_metres != 0.000001
         || !((2. * policy.endpoint_tolerance_metres).is_finite())
         || policy.max_candidate_pairs == 0
         || policy.allowed_generation_pairs.is_empty()
