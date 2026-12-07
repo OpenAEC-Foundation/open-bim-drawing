@@ -219,11 +219,25 @@ this plan's renderer/PNGs/scratch and superseded A/B runs are removed. OCS sourc
 source/runtime material; adoption head0e7faabcd is reachable from upstream main.
 Suite at50bae3d retains unique src/drawing.rs and src/drawing/ edits.
 
-Other tasks' fork refs were re-read and left intact: plotting-scale-pdf8be4b35f
-(previous PR3245 merged), shared-file-sources e9eade00 (PR3967 merged),
-shared-mline-ocs1d3c1da7 (PR2957 merged), instance-clips337b2025 and patch-1
-5af1341d. Their active-work, checkout/unique-material and dependency-pin audits
-are not established here; removing other tasks' refs needs explicit authority.
-Full known hashes/blockers are also recorded in the previous
+Other tasks' fork refs were re-read and left intact:
+
+| Ref in BjornFidder/OpenCADStudio | Commit | Retention blocker |
+| --- | --- | --- |
+| plotting-scale-pdf | 8be4b35f8de51c8674a66cab371ce1e63c75f49a | PR3245 previously verified merged; owner-use/unique-material/pin audit and other-task deletion authority missing |
+| shared-file-sources | e9eade00844ea4d4a2d689e7558856afe2a84ac9 | PR3967 previously verified merged; peer-use/unique-material/pin audit and authority missing |
+| shared-mline-ocs | 1d3c1da70cd790b1fab4306243cb0d854c225191 | PR2957 previously verified merged; owner-use/unique-material/pin audit and authority missing |
+| instance-clips | 337b202586a735a8e5d214ba0735c8d6b14987b1 | Other task; current integration/open PR, checkout and pin use not qualified for deletion here |
+| patch-1 | 5af1341dd2f0d8b5a15a01d12e20cc18dc8bd561 | Other task; current integration/open PR, checkout and pin use not qualified for deletion here |
+
+Further known blockers are recorded in the previous
 [cleanup audit](../contour-support/qualification.md). No other task's sources,
 cache or runtime is removed.
+
+## Integration record
+
+Source and reviewed evidence were fast-forward integrated into root main and
+pushed as `5c0d3073e5d2763495d5a0eb1773aa90ec31c1ec`; remote main was read back
+at that commit. Issues #1, #2, #8 and #12 were updated with immutable report links
+and specific results, then read back; all remain open. This final record changes
+documentation only. Finalization removes the integrated own task branch and
+temporary renderer/superseded runs while retaining the unique sources above.
