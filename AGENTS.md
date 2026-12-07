@@ -125,6 +125,13 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
 
 # Current follow-up routes
 
+- 7 December implementation: `compare_views` provides the bounded
+  `unchanged-visible-line/1` policy; explicit `ObjectScopedV3` provides #1's
+  object-scoped adjacency. Default SharedV2 and frozen V1/V2 remain unchanged.
+  These core APIs do not themselves implement CAD attachment migration.
+  OCS adoption is tracked in upstream draft PR #4380; consult its actual
+  qualification status and `docs/verification/bounded-continuity/report.md`.
+  Do not repeat old-pin results as proof of a newer consumer dependency graph.
 - Issues #1–#3: adjacency, silhouettes and ambiguous topology.
 - #7: generic line/feature correspondence; #8: architectural quality fixtures;
   #9: explicit overlap/junction drawing rules.
