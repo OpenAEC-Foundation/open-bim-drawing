@@ -1,30 +1,32 @@
 # Executed comparison measurements
 
-UV coverage is of independently authored line carriers. Direct/baseline include existing cuts; helper contains visible contours only. Values are not interchangeable feature/area quality scores. Null means not measured. Depth surplus compares only selected affine examples; it is separate from valid source membership. Timings are indicative, not a benchmark.
+Raw coverage measures projected candidates before visibility and without cuts. Visible direct/baseline coverage includes existing cuts; helper visible coverage is contours only. Values compare independently authored line carriers, not equivalent solid operations. n/a means not measured. Depth surplus is a separate affine-fixture oracle; correct source support does not prove nearest visible depth. Timings remain indicative, not a benchmark.
 
-| Case | Direct status | Candidates | Direct UV coverage | Baseline UV coverage | Helper UV coverage against line policy | Depth surplus m | Depth status | Generation + certificate ms | Direct visibility ms |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| box-clipped-no-caps | Computed | 0 | 1.0 | 1.0 | — | — | NotMeasured | 0.1037 | 0.00019999999999999998 |
-| box-whole-band | Computed | 0 | 1.0 | 1.0 | 1.0 | — | NotMeasured | 0.1258 | 0.0003 |
-| coplanar-contact | Computed | 4 | 1.0 | 1.0 | 1.0 | — | NotMeasured | 0.1074 | 105.8683 |
-| crossing | Computed | 8 | 1.0 | 1.0 | 1.0 | 2.0 | KnownRasterLeak | 0.1803 | 165.62560000000002 |
-| edge-on-control | Computed | 2 | 1.0 | 1.0 | — | 2.0 | KnownRasterLeak | 0.045899999999999996 | 0.3668 |
-| equal-id-two-sources | Computed | 8 | 1.0 | 0.0 | 1.0 | — | NotMeasured | 0.17550000000000002 | 196.1983 |
-| horizontal-cylinder-24 | Computed | 50 | 1.0 | 0.4 | 1.0 | — | NotMeasured | 5.330299999999999 | 208.9677 |
-| ifc-millimetre-walls-40 | Computed | 8 | — | — | — | — | NotMeasured | 0.3001 | 21.691499999999998 |
-| ifc-placed-walls-40 | Computed | 8 | — | — | — | — | NotMeasured | 0.3776 | 22.4036 |
-| ifc-placed-walls-41 | Computed | 8 | — | — | — | — | NotMeasured | 0.29369999999999996 | 17.901899999999998 |
-| ifc-wall-with-opening-41 | Computed | 16 | — | — | — | — | NotMeasured | 0.9158000000000001 | 20.8776 |
-| mm-rebased | Computed | 4 | 1.0 | 1.0 | 1.0 | 0.0 | WithinRecordedBias | 0.1463 | 87.0108 |
-| near-edge-on-control | Computed | 2 | 1.0 | 1.0 | — | — | NotMeasured | 0.044700000000000004 | 0.43520000000000003 |
-| occluder | Computed | 8 | 0.9998816287878788 | 0.9998816287878788 | 0.9998816287878788 | 2.0 | KnownRasterLeak | 0.1985 | 200.255 |
-| ramp | Computed | 4 | 1.0 | 1.0 | 1.0 | 0.0 | WithinRecordedBias | 0.11689999999999999 | 90.4112 |
-| ramp-clipped | Computed | 3 | 1.0 | 1.0 | 1.0 | 0.0 | WithinRecordedBias | 0.1093 | 57.7301 |
-| real-1mm-gap | Computed | 8 | 0.9999999701976776 | 0.9999999701976776 | 0.9999999701976776 | — | NotMeasured | 0.1583 | 81.9657 |
-| repeated-placements | Computed | 8 | 1.0 | 1.0 | 1.0 | — | NotMeasured | 0.18789999999999998 | 38.4769 |
-| ring-hole | Computed | 8 | 1.0 | 1.0 | 1.0 | — | NotMeasured | 0.21919999999999998 | 145.0892 |
-| roof-interior-ridge | Computed | 7 | 1.0 | 1.0 | 0.75 | — | NotMeasured | 0.1519 | 80.44279999999999 |
-| self-occluder | Computed | 8 | 0.9998816287878788 | 0.9998816287878788 | 0.9998816287878788 | 2.0 | KnownRasterLeak | 0.1992 | 182.8527 |
-| stacked-surfaces | Computed | 8 | 1.0 | 1.0 | 1.0 | 2.0 | KnownRasterLeak | 0.1817 | 153.2875 |
-| subpixel-occluder | Computed | 8 | 1.0 | 1.0 | 1.0 | 2.0 | KnownRasterLeak | 0.1547 | 149.2942 |
-| tied-surfaces | Unsupported | — | — | — | — | — | NotComputed | — | — |
+| Case | Direct status | Candidates | Direct raw | Direct visible | Baseline raw | Baseline visible | Helper recovered raw | Helper visible | Depth surplus m | Depth status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| box-clipped-no-caps | Computed | 0 | 0.0 | 1.0 | 0.0 | 1.0 | 0.0 | n/a | n/a | NotMeasured |
+| box-whole-band | Computed | 0 | 0.0 | 1.0 | 0.0 | 1.0 | 1.0 | 1.0 | n/a | NotMeasured |
+| coplanar-contact | Computed | 4 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | n/a | NotMeasured |
+| crossing | Computed | 8 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 2.0 | KnownRasterLeak |
+| edge-on-control | Computed | 2 | 1.0 | 1.0 | 1.0 | 1.0 | 0.0 | n/a | 2.0 | KnownRasterLeak |
+| equal-id-two-sources | Computed | 8 | 1.0 | 1.0 | 0.0 | 0.0 | 1.0 | 1.0 | n/a | NotMeasured |
+| horizontal-cylinder-24 | Computed | 50 | 1.0 | 1.0 | 0.4 | 0.4 | 1.0 | 1.0 | n/a | NotMeasured |
+| ifc-millimetre-walls-40 | Computed | 8 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | NotMeasured |
+| ifc-placed-walls-40 | Computed | 8 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | NotMeasured |
+| ifc-placed-walls-41 | Computed | 8 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | NotMeasured |
+| ifc-wall-with-opening-41 | Computed | 16 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | NotMeasured |
+| mm-rebased | Computed | 4 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 0.0 | WithinRecordedBias |
+| near-edge-on-control | Computed | 2 | 1.0 | 1.0 | 1.0 | 1.0 | 0.0 | n/a | n/a | NotMeasured |
+| occluder | Computed | 8 | 1.0 | 0.9998816287878788 | 1.0 | 0.9998816287878788 | 1.0 | 0.9998816287878788 | 2.0 | KnownRasterLeak |
+| ramp | Computed | 4 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 0.0 | WithinRecordedBias |
+| ramp-clipped | Computed | 3 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 0.0 | WithinRecordedBias |
+| real-1mm-gap | Computed | 8 | 0.9999999701976776 | 0.9999999701976776 | 0.9999999701976776 | 0.9999999701976776 | 0.9999999701976776 | 0.9999999701976776 | n/a | NotMeasured |
+| repeated-placements | Computed | 8 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | n/a | NotMeasured |
+| ring-hole | Computed | 8 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | n/a | NotMeasured |
+| roof-interior-ridge | Computed | 7 | 1.0 | 1.0 | 1.0 | 1.0 | 0.75 | 0.75 | n/a | NotMeasured |
+| self-occluder | Computed | 8 | 1.0 | 0.9998816287878788 | 1.0 | 0.9998816287878788 | 1.0 | 0.9998816287878788 | 2.0 | KnownRasterLeak |
+| stacked-surfaces | Computed | 8 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 2.0 | KnownRasterLeak |
+| subpixel-occluder | Computed | 8 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 | 2.0 | KnownRasterLeak |
+| tied-surfaces | Unsupported | n/a | n/a | n/a | 0.0 | 0.0 | 1.0 | 1.0 | n/a | NotComputed |
+
+For tied-surfaces the direct method refuses ambiguous topology. Baseline coverage 0 and helper coverage 1 remain measured independently; refusal does not erase their outcomes. In equal-id-two-sources each object/source independently covers 100% of its expected perimeter. Helper outline-only metrics, support details, timings, boundary errors and work counts remain in the full JSON.

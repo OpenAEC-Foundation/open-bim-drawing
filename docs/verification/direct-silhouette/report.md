@@ -1,6 +1,6 @@
 # Direct silhouettes compared with IFClite
 
-7 December 2026. **Executed comparison B; strict Clippy and whole-branch review are pending.** No production code, public contract,
+7 December 2026. **Reviewed comparison completed; proceed with a later bounded production design, not an immediate backend switch.** No production code, public contract,
 dependency, semantic profile or consumer pin is changed by this experiment.
 
 ## Decision supported by the first execution
@@ -114,22 +114,26 @@ roster, intended argv/cwd and a fresh receipt path. Results retain the exact
 consumed UTF-8 packet bytes; acceptance verifies their SHA256 against the
 archived manifest, case/run identity, explicit refusal classes, computed versus
 unmeasured support and independent expectations, plus an admitted/exit0/drained
-runner receipt. Receipts do not attest argv/cwd themselves. Prototype run A is
-not final accepted evidence; it preceded an error-class guard correction and
-explicit depth-status reporting.
+runner receipt. Receipts do not attest argv/cwd themselves. Prototype runs A/B are not final evidence. A preceded the error-class/depth
+reporting corrections; B preceded the independent source/measurement guards. C
+freezes the expected oracle/depth applicability separately from the reported row
+and preserves each completed route independently of direct success.
 
-Frozen run B (`0c5429d2-3c07-4b4b-a0bb-7784c8004b06`) at source
-`a1f0ef0cad09aa76e5cbbbfa0f077d703403f8b0` passed the explicit ignored comparison
+Frozen run C (`17a37b95-d841-45fb-a074-5e04de3d2593`) at source
+`6ff3b40cb0e633912dac97f9dbbd010309be4a5b` passed the explicit ignored comparison
 and the input/receipt acceptance check. Its [receipt](evidence/receipt.json)
-records admitted/exit0/drain. The regular workspace gate passed158 tests with5
-ignored (the new comparison was run explicitly); all3 new Python verifier tests
-pass. Strict Clippy and independent review remain open; no final integration is
-claimed yet. See [measurements](measurements.md), [frozen inputs](evidence/freeze.json),
+records admitted/exit0/drain. The regular workspace gate passed 164 tests with 5
+ignored (the new comparison was run explicitly); all 4 new Python verifier tests
+pass (14 including the reused contour verifier). Strict workspace/all-target
+Clippy passed with warnings denied. One fresh whole-branch review was completed
+and its findings corrected with failing-then-passing regressions; final source
+then passed all gates and this fresh frozen run. No production rollout is claimed. See [measurements](measurements.md), [frozen inputs](evidence/freeze.json),
 [accepted evidence](evidence/accepted.json) and [full results](evidence/result.json).
 All7 final route SVGs were inspected; their bytes match the inspected first run.
-The extra depth profile was exported from final result endpoints and inspected. The existing core cache/worktree remains
-needed for this active probe and its final checks; unique `outputs/` explainers
-and dirty Suite evaluation sources remain untouched.
+The extra depth profile was exported from final result endpoints and inspected. The existing worktree remains needed for unique `outputs/` explainers; its
+existing core cache is retained for the planned #1/#12 kernel qualification. No
+new target/profile/cache variant or consumer build was created. Dirty Suite
+evaluation sources remain untouched pending its more modular release.
 
 OCS #4146 is merged as `250b9eccc1e26d8a468303d27011a69e7228e264`, and the user
 reports the released live app works. Its source head `0e7faabcd` was verified
@@ -148,3 +152,78 @@ branch retains unique historical source; other tasks' refs are not deleted here.
 Also inspected: [ring/hole](evidence/ring-hole.svg), [roof ridge](evidence/roof-interior-ridge.svg),
 [occluder](evidence/occluder.svg), [crossing UV](evidence/crossing.svg),
 [section-only box](evidence/box-clipped-no-caps.svg), [coincident sources](evidence/equal-id-two-sources.svg).
+
+## Review corrections and actual gates
+
+Four Important review findings were fixed in one pass:
+
+- Per-object/source visibility coverage is independently required for the
+  coincident-source control. Omitting or relabelling one source now fails even
+  when the global UV rectangle remains complete.
+- Frozen per-case obligations require the analytic oracle shape, route metrics
+  and finite depth result where applicable. A row cannot erase its own oracle
+  or depth evaluator to qualify as NotMeasured.
+- Baseline/helper metrics survive direct refusal and use their own raster
+  parameters. Raw candidate coverage is separate from visible coverage, so the
+  tied-surfaces case exposes baseline0/helper1 rather than unexplained nulls.
+- Separate winding and reorder controls use ring, sloped ramp and silhouette
+  cylinder. They preserve classification/multiplicity and verify all incident
+  support in each transformed scene. Three-face and snapped-edge refusals are
+  independently diagnosed. Dropped support fails the signature check.
+
+The review's UTF-8 table defect was treated as important delivery correctness:
+its original Windows-1252 bytes failed a UTF-8 read. The table is regenerated
+explicitly as UTF-8 with ASCII n/a; strict decoding now passes. No deferred minor
+remains. No second reviewer or production fix was introduced.
+
+| Gate | Actual outcome | Evidence |
+| --- | --- | --- |
+| cargo test --workspace --locked | 164 passed, 5 ignored | [receipt](evidence/gates/silhouette-reviewed-workspace.json) |
+| explicit ignored comparison | 1 passed, 24 case results accepted | [receipt](evidence/receipt.json), [acceptance](evidence/accepted.json) |
+| cargo clippy --workspace --all-targets --locked -- -D warnings | exit0, confirmed drain | [receipt](evidence/gates/silhouette-reviewed-clippy.json) |
+| Python verification tests | 4 new + 10 reused pass | stdlib unittest |
+| formatting, diff, source/archive/consumed-byte integrity, UTF-8 | passed | recorded hashes and final checks |
+
+All heavy commands used the common runner, compiler1 and existing cache/profile.
+Initial contexts used4GiB; completed same-context measurements justified focused
+1GiB, workspace2GiB and strict Clippy1.5GiB estimates with margin. No live estimate
+or limits were changed. One superseded queued Clippy was interrupted on its own
+original exec for substantive review source changes; it had no admitted event
+and remains unexecuted, not a pass/drain. Its replacement after the fix passed.
+These timings/memory observations do not predict a cold/different build context.
+
+## Decisions and retained sources
+
+- Ambiguous duplicate-surface topology can expose inconsistent winding or a
+  three-face edge first. Qualification requires the ambiguous topology class,
+  not an iteration-order-dependent first message. Cost: that first message is
+  not promised as a stable diagnostic identity.
+- Smaller command estimates use measured same-context compiler1 evidence and
+  explicit margin. Cost: cold/dependency/cache or parallelism changes require
+  fresh larger estimates; no general warm-cache assumption is established.
+- Production visibility repair, material/seam policy and persistent
+  correspondence remain separate work. Cost: this is not a production feature
+  rollout or a complete correspondence/attribution contract.
+- Full-file IFC fidelity and sibling occlusion remain outside these four
+  per-object fixtures. Cost: application integration needs separate qualification.
+- Relative performance needs comparable complete pipelines. Cost: no speed
+  ranking or speedup claim is supported here.
+- Strict Clippy was unjudged during read-only review; its later actual successful
+  receipt resolves that gate before integration, with no remaining waiver.
+
+The root checkout remains on main. The own direct-silhouette task branch is
+removed only after local fast-forward integration, push and pin/ref audit;
+no consumer depends on it. Final C is retained as bounded local evidence, while
+this plan's renderer/PNGs/scratch and superseded A/B runs are removed. OCS source
+0e7faabcd and the unmerged local prototype b81c9602d remain as unique reference
+source/runtime material; adoption head0e7faabcd is reachable from upstream main.
+Suite at50bae3d retains unique src/drawing.rs and src/drawing/ edits.
+
+Other tasks' fork refs were re-read and left intact: plotting-scale-pdf8be4b35f
+(previous PR3245 merged), shared-file-sources e9eade00 (PR3967 merged),
+shared-mline-ocs1d3c1da7 (PR2957 merged), instance-clips337b2025 and patch-1
+5af1341d. Their active-work, checkout/unique-material and dependency-pin audits
+are not established here; removing other tasks' refs needs explicit authority.
+Full known hashes/blockers are also recorded in the previous
+[cleanup audit](../contour-support/qualification.md). No other task's sources,
+cache or runtime is removed.

@@ -1,19 +1,19 @@
 {
   "schema": "direct-silhouette-freeze-v1",
-  "run_id": "0c5429d2-3c07-4b4b-a0bb-7784c8004b06",
+  "run_id": "17a37b95-d841-45fb-a074-5e04de3d2593",
   "root": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan",
-  "created_utc": "2026-12-07T09:45:20.892595+00:00",
-  "revision": "a1f0ef0cad09aa76e5cbbbfa0f077d703403f8b0",
+  "created_utc": "2026-12-07T10:00:01.683312+00:00",
+  "revision": "6ff3b40cb0e633912dac97f9dbbd010309be4a5b",
   "inputs": {
     "Cargo.lock": "4874cec3e85e6019b2862cc85ef588a5c8395367d4c999918e92cf8842adfc54",
     "Cargo.toml": "2bc28e84981e14ea3b711464dbc946829693f15b2fcb9b8f3fd48ccd09381d06",
     "crates/bim-drawing/build.rs": "d02dcb43b0cdd37eed6bcff56e77b12169fa2e994d817b4fb20ca388d3ca842d",
     "crates/bim-drawing/Cargo.toml": "42c5e693adb4458d4f5e958a8ccdc40c385d37c7794f764f00583e41d3224ce7",
     "crates/bim-drawing/src/engine/consolidate.rs": "69ba9614a6ea65b0a24c289d4b6e11e3d9de1458468d1ebdc182e50773cfc92d",
-    "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe/comparison/execution.rs": "d55cb6f176d83218c33baa4e91ce8899b6c404053fe212e3d1d0b5b2f8d0d07e",
+    "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe/comparison/execution.rs": "41add3c1463ef8a83b9b2c98dae3e536a45e5c339a36e00df35143c06a27d62a",
     "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe/comparison/figures.rs": "9bad03f4c9de0d4ccfac9c0b771cd0a2b09f0c0b18df8a1456adabf65ca5f115",
-    "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe/comparison.rs": "c1d6e9811b6dfde8ce9abe53334bf0c1b640acdc30d5378c4e5ba1459e6ce19f",
-    "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe.rs": "30ba09bd152f4243b1d2a46f0c3e87ecbdff595704d0f806f87aa22bec480b45",
+    "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe/comparison.rs": "7ea341b85ce405bddf399345c3afc6ed9abdcb003949ca89f8d14b9e9b5c5708",
+    "crates/bim-drawing/src/engine/contour_visibility_probe/silhouette_probe.rs": "03e7128aafff5557f000c3c75037efedd57f25a378633ad1854cd77412faa919",
     "crates/bim-drawing/src/engine/contour_visibility_probe.rs": "6ffc89cd45127d61aeb4ff1abea097a0a2d037ca22818911f83e67c53d0e02c5",
     "crates/bim-drawing/src/engine/cut.rs": "f9dd7cd70995d21879272a79d177d04187f2e921a8c95ea095cc51dcc3986982",
     "crates/bim-drawing/src/engine/edges.rs": "be65bf6a911a73ea083571a33e3ee4d10683e1cca32bacd9640be010fccbd06b",
@@ -99,8 +99,8 @@
     "docs/verification/contour-support/evidence/consumer/result.json": "cb270b7d694a95bad920ff22850b0624095317b09e3fd4f47af417930bb8350c",
     "docs/verification/contour-support/evidence/gates/support-reviewed-clippy.json": "17d7c63133e9450e154869e450e097cf073f8c580a88170107a97d828583cbbd",
     "docs/verification/contour-support/evidence/gates/support-reviewed-workspace.json": "973cecc628583769aa229ff186f085926518d05faf5bbe9132e8302dd7a4e107",
-    "tools/qualify_silhouette_probe.py": "b4159bc19e0fe76d2a373fe8d01e4331edd23eb769f0901ede532d0826460459",
-    "tools/test_qualify_silhouette_probe.py": "292fe16cef1c6957dc6bad6207bb58e5d51dbbbdd837a00dbc00d4731ebd5a0e"
+    "tools/qualify_silhouette_probe.py": "c94300e7fb3a487fb58e109660c964d99bac0f2197de2c602d9ed8a668323506",
+    "tools/test_qualify_silhouette_probe.py": "056c123aa3f50cab376905fff6611c895a5a342999364c47c06830f59103b3f1"
   },
   "case_ids": [
     "box-clipped-no-caps",
@@ -128,6 +128,179 @@
     "subpixel-occluder",
     "tied-surfaces"
   ],
+  "expectations": {
+    "box-clipped-no-caps": {
+      "oracle_edges": 4,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": false,
+      "refused": false
+    },
+    "box-whole-band": {
+      "oracle_edges": 4,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "coplanar-contact": {
+      "oracle_edges": 4,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "crossing": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "edge-on-control": {
+      "oracle_edges": 1,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": false,
+      "refused": false
+    },
+    "equal-id-two-sources": {
+      "oracle_edges": 4,
+      "depth_required": false,
+      "source_objects": [
+        0,
+        1
+      ],
+      "helper_visibility": true,
+      "refused": false
+    },
+    "horizontal-cylinder-24": {
+      "oracle_edges": 4,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ifc-millimetre-walls-40": {
+      "oracle_edges": null,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ifc-placed-walls-40": {
+      "oracle_edges": null,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ifc-placed-walls-41": {
+      "oracle_edges": null,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ifc-wall-with-opening-41": {
+      "oracle_edges": null,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "mm-rebased": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "near-edge-on-control": {
+      "oracle_edges": 1,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": false,
+      "refused": false
+    },
+    "occluder": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ramp": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ramp-clipped": {
+      "oracle_edges": 3,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "real-1mm-gap": {
+      "oracle_edges": 8,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "repeated-placements": {
+      "oracle_edges": 8,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "ring-hole": {
+      "oracle_edges": 8,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "roof-interior-ridge": {
+      "oracle_edges": 5,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "self-occluder": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "stacked-surfaces": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "subpixel-occluder": {
+      "oracle_edges": 4,
+      "depth_required": true,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": false
+    },
+    "tied-surfaces": {
+      "oracle_edges": 4,
+      "depth_required": false,
+      "source_objects": null,
+      "helper_visibility": true,
+      "refused": true
+    }
+  },
   "invocation": {
     "cwd": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan",
     "argv": [
@@ -143,6 +316,6 @@
       "--exact",
       "--test-threads=1"
     ],
-    "receipt": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\compat-runs\\silhouette-b.receipt.json"
+    "receipt": "C:\\Users\\bjorn\\Documents\\OpenAEC\\Open BIM Drawing\\.worktrees\\first-floor-plan\\compat-runs\\silhouette-c.receipt.json"
   }
 }
