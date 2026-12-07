@@ -1,7 +1,6 @@
 # Direct silhouettes compared with IFClite
 
-7 December 2026. **Draft evidence interpretation; final frozen run, final gates
-and whole-branch review are still pending.** No production code, public contract,
+7 December 2026. **Executed comparison B; strict Clippy and whole-branch review are pending.** No production code, public contract,
 dependency, semantic profile or consumer pin is changed by this experiment.
 
 ## Decision supported by the first execution
@@ -64,7 +63,7 @@ outside its requested group.
 | Duplicate coincident faces within one object | Legacy topology policy | Explicit ambiguous-topology refusal | Union contours and support alternatives remain usable |
 | Crossing ramps / stacked surfaces | Raster can retain rear-edge contributions | Same raster limitation remains | Nearest-support recovery resolves the envelope first |
 
-The first execution has 23 computed direct cases and one explicit topology
+The frozen comparison has 23 computed direct cases and one explicit topology
 refusal. Nineteen computed cases have independent analytic line expectations;
 all satisfy the prespecified boundary criterion. Four IFC cases have source
 certificates but no new independent IFC-fidelity oracle in this experiment.
@@ -119,8 +118,16 @@ runner receipt. Receipts do not attest argv/cwd themselves. Prototype run A is
 not final accepted evidence; it preceded an error-class guard correction and
 explicit depth-status reporting.
 
-Final verification results, reviewed evidence and integration/cleanup status
-will be recorded here after execution. The existing core cache/worktree remains
+Frozen run B (`0c5429d2-3c07-4b4b-a0bb-7784c8004b06`) at source
+`a1f0ef0cad09aa76e5cbbbfa0f077d703403f8b0` passed the explicit ignored comparison
+and the input/receipt acceptance check. Its [receipt](evidence/receipt.json)
+records admitted/exit0/drain. The regular workspace gate passed158 tests with5
+ignored (the new comparison was run explicitly); all3 new Python verifier tests
+pass. Strict Clippy and independent review remain open; no final integration is
+claimed yet. See [measurements](measurements.md), [frozen inputs](evidence/freeze.json),
+[accepted evidence](evidence/accepted.json) and [full results](evidence/result.json).
+All7 final route SVGs were inspected; their bytes match the inspected first run.
+The extra depth profile was exported from final result endpoints and inspected. The existing core cache/worktree remains
 needed for this active probe and its final checks; unique `outputs/` explainers
 and dirty Suite evaluation sources remain untouched.
 
@@ -131,3 +138,13 @@ the own `codex/use-open-bim-drawing` branch was deleted locally and on the fork
 with an exact expected-head lease. The checkout remains detached at that tested
 commit; no files/runtime or consumer pins were changed. The older prototype
 branch retains unique historical source; other tasks' refs are not deleted here.
+
+## Inspected figures
+
+![Cylinder comparison](evidence/horizontal-cylinder-24.svg)
+
+![Depth disagreement hidden by the same outline](evidence/crossing-depth.svg)
+
+Also inspected: [ring/hole](evidence/ring-hole.svg), [roof ridge](evidence/roof-interior-ridge.svg),
+[occluder](evidence/occluder.svg), [crossing UV](evidence/crossing.svg),
+[section-only box](evidence/box-clipped-no-caps.svg), [coincident sources](evidence/equal-id-two-sources.svg).
