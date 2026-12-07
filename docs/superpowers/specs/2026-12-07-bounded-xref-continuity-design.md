@@ -219,13 +219,14 @@ Measure growth from retired handles as well as current lines.
 | tracked mode, valid saved snapshot | Compare the saved packet with the new result; no execution of an old algorithm is required for unchanged-line matching. |
 | tracked tag, missing/corrupt snapshot or unsupported profile | Fail closed; do not invent a baseline or silently downgrade to a fresh XREF. |
 
-Bootstrap uses **one frozen current IFC input** for both algorithms:
+Bootstrap uses **one frozen current IFC byte input** for both generation recipes:
 
 1. Run frozen SharedV2 and its existing OCS source-key calculation to recover
    the keys that the current supported v2 interpretation can resolve. Bind them
    to an old comparison view in canonical coordinates.
-2. Generate the target result from those same prepared inputs. Before #1 the
-   target is also SharedV2; after separate #1 qualification it may be v3.
+2. Generate the target result from those same IFC bytes. Reuse prepared geometry
+   only when old/target preparation recipes are equivalent. Before #1 the target
+   is also SharedV2; after separate #1 qualification it may be v3.
 3. Compare, reuse only qualified eligible old keys, allocate new keys for new
    strokes, and preserve/report unresolved saved paths. Snapshot-local fallback
    keys are never promoted to persistent correspondence evidence.
@@ -245,6 +246,11 @@ state or keep v2; a refusal leaves the whole XREF unchanged. No per-release
 confirmation is required for later ordinary unique unchanged-line reloads.
 
 The old v2 route is retained while non-migrated v2 files remain supported.
+The recipe includes preparation, selection, geometry semantics, CAD
+materialization and source-key calculation. In particular #19's precision fix
+may require preserving the old f32 preparation for this bootstrap; merely
+running SharedV2 on newly prepared coordinates does not reproduce old keys.
+The same applies to a changed backend if its output affects those keys.
 There is no promised removal date. New saved snapshots avoid a new frozen
 implementation for every subsequent algorithm release, but do not guarantee
 arbitrary future contract changes are compatible. Older OCS releases do not
@@ -285,5 +291,16 @@ multiple blocks/inserts/documents, migrated and unmodified v1/v2, dimensions,
 undo/redo, collision/tombstone handling and bootstrap from an already changed IFC.
 Measure snapshot bytes, comparison time, candidate-pair counts and peak memory
 on representative drawings. Source inspection is not test or benchmark evidence.
+
+## Roadmap compatibility review
+
+The [issue-by-issue review](2026-12-07-continuity-roadmap-audit.md) distinguishes
+old-schema readers/policy qualification, stronger comparison/attachment rules,
+and retaining an old geometry recipe. The first slice absorbs additions while
+preserving unchanged strokes, but does not automatically cover #9/#12
+segmentation changes, #11/#16/#18 new entity kinds or #14 editable-view state.
+#19 exposes the concrete snapshot-less v2 preparation/bootstrap constraint above.
+Future optional evidence cannot be manufactured from old 2D-only snapshots.
+This is a manual contract review, not an executed compatibility test.
 
 See the [implementation plan](../plans/2026-12-07-bounded-xref-continuity.md).

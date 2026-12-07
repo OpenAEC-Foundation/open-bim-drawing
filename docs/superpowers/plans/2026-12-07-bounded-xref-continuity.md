@@ -16,6 +16,9 @@ frozen. Implement #1 only in a subsequent qualified generation profile.
 headless fixtures, DWG/DXF persistence tests, existing OCS integration routes.
 
 **Spec:** [Bounded visible-line comparison and OCS XREF transition](../specs/2026-12-07-bounded-xref-continuity-design.md).
+The [roadmap compatibility review](../specs/2026-12-07-continuity-roadmap-audit.md)
+defines future-change negative cases and the #19 preparation/bootstrap constraint;
+it does not add their production capabilities to this implementation slice.
 
 ## Global constraints
 
@@ -26,6 +29,9 @@ headless fixtures, DWG/DXF persistence tests, existing OCS integration routes.
   basename, STEP ordinal, local output index or invocation ID as durable identity.
 - Comparison snapshot contract 1 and policy `unchanged-visible-line/1` are
   separate from package versions, storage schema and generation semantics.
+- Record the complete generation recipe. Supported snapshot-less v2 requires
+  its old preparation/selection/materialization/key route, not merely SharedV2
+  projection on current prepared geometry. Saved tracked snapshots avoid reruns.
 - XRecord string chunks at most 240 UTF-8 bytes; decoded payload at most 64 MiB
   and 1,000,000 strokes. Prove the proposed transport before enabling it.
 - No production geometry/profile/pin change in the initial comparison delivery.
@@ -107,8 +113,11 @@ with qualified per-span attribution, actual final endpoints and explicit context
 table, endpoint order, used/retired handles, last source digest and policy IDs.
 `StagedIfcReload` owns replacement source entities, the new saved packet, accepted
 anchor decisions and unresolved paths; `ReloadSummary` reports reused/new and
-unresolved counts. `FrozenIfcReloadInput` owns one prepared IFC snapshot and view
-parameters so bootstrap cannot race an external file change.
+unresolved counts. `FrozenIfcReloadInput` owns immutable IFC bytes, their digest,
+resolved source/view parameters and selected recipe IDs so bootstrap cannot race
+an external file change. Old/target preparations may differ; reuse one prepared
+model only when the recipes are qualified equivalent. It must not be just a
+current model that makes historical v2 preparation impossible to reproduce.
 
 ### Task 1: Define and validate comparison snapshots
 
@@ -152,6 +161,12 @@ under `ComparisonPolicy::unchanged_visible_v1()`.
 - [ ] Write `tolerance_is_not_a_tie_break`: residual 0.5 micrometre matches a lone
   candidate; 1.5 micrometres does not; two candidates inside 1 micrometre make
   both ambiguous regardless of order/bucket; length <= 2 micrometres is ineligible.
+- [ ] Encode the roadmap review's bounded decisions: #9/#12 interval changes
+  yield no whole-line reuse, #19's 25 mm correction exceeds equality tolerance,
+  adding a future optional region does not establish region identity, and a
+  changed view direction is incomparable. Equal 2D geometry never claims physical
+  depth/support continuity. These are comparison records, not implementations
+  of the future producers, hidden modes or region output.
 - [ ] Run this test target and confirm the missing matcher fails.
 - [ ] Implement explicit context gates, full contributor-key comparison,
   endpoint-orientation checks and mutual degree-one candidate selection. Use an
@@ -212,6 +227,10 @@ writer used by `commit_reload`.
   byte count/digest, duplicate handle/token, wrong block, unknown version,
   >64 MiB JSON, >1,000,000 strokes, non-finite coordinates, and tracked tag without
   packet. Assert error without host mutation; untracked v1/v2 returns `None`.
+- [ ] Pin future-read behavior in the v1 contract documentation: keep known old
+  line snapshots readable when optional capabilities are later added; missing
+  support/depth/region data is unavailable, never invented. Actual future schema
+  migrations/readers are implemented with those future capability changes.
 - [ ] Implement compact serde mirror/validation in OCS, 240-byte UTF-8-safe
   chunks, block ownership and tracked metadata; keep snapshot schema separate
   from generation and comparison policy. Save hooks must retain the packet when
@@ -261,6 +280,15 @@ actual reload summary/preview UI, locale entries and `docs/ifc-projection.md`.
 - [ ] Write fresh-session v2 fixtures with dimensions and no comparison packet.
   Bootstrap SharedV2 to unchanged SharedV2; assert old eligible keys transfer,
   packet/tag are saved, and the second reload invokes no bootstrap.
+- [ ] Pin the old v2 generation recipe beyond the projector: preparation profile,
+  f32 conversion/backend behavior needed by its fixtures, selection, CAD
+  materialization and source-key calculation. For #1, prove one preparation can
+  be shared; for later #19/backend changes, require explicit recipe selection
+  from the same frozen IFC bytes before changing the supported route.
+  Add a bootstrap contract test that supplies differently prepared coordinates
+  and verifies they cannot masquerade as the old v2 recipe. Preserve existing
+  large-extent precision fixtures as the future reproduction gate, without
+  implementing the #19 precision fix here.
 - [ ] Test an IFC already changed before first migration: an existing saved key
   absent from frozen-v2 output stays unresolved, never nearest-matched; the
   current input is not called the historical baseline. Changed/ambiguous IDs,
@@ -320,6 +348,11 @@ OCS view/profile tags, bootstrap target and immutable pins.
   automatic preservation of every dimension or removal of v2 support.
 - [ ] Audit own worktrees/refs/pins/cache needs after each integration; remove
   only own obsolete integrated branches. Preserve other tasks' unique material.
+- [ ] Require each subsequent issue's change to record its supported unchanged
+  subset, new entity/evidence kinds, segmentation/anchor effects, schema-reader
+  needs and tested generation pairs. #9/#12 may require interval/anchor rules;
+  #11/#16/#18 need optional payload contracts; #14 needs separate local-edit
+  state. No blanket promise that this is the last compatibility work ever needed.
 
 ## Verification commands and execution notes
 
