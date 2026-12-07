@@ -5,6 +5,12 @@ mod types;
 mod validate;
 pub use types::*;
 
+/// Check a saved packet's structural integrity. Success preserves its recorded
+/// qualification; it does not make partial/uncertain geometry comparable.
+pub fn validate_snapshot(view: &ComparisonView) -> Result<(), ComparisonFailure> {
+    validate::view(view, ComparisonSide::Current)
+}
+
 /// Validate saved/current views and the explicit comparison context. Differences
 /// in source content revision or invocation ID alone are not incompatibility.
 pub fn validate_comparison(

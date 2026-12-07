@@ -129,3 +129,26 @@ fn local_objects_and_known_object_failures_are_structurally_valid_but_not_proven
         LineEligibility::Ineligible(IneligibilityReason::SnapshotLocalIdentity);
     validate_comparison(&old, &new, &ComparisonPolicy::unchanged_visible_v1()).unwrap();
 }
+
+#[test]
+fn saved_snapshot_validation_checks_structure_without_claiming_completeness() {
+    let mut snapshot = view();
+    snapshot.completion = Completion::Partial;
+    snapshot.preparation = PreparationQualification::UnlocalizedFailure;
+    validate_snapshot(&snapshot).unwrap();
+    assert_eq!(
+        validate_comparison(
+            &snapshot,
+            &view(),
+            &ComparisonPolicy::unchanged_visible_v1()
+        )
+        .unwrap_err()
+        .code,
+        ComparisonErrorCode::IncompleteView
+    );
+    snapshot.lines[0].contributors[0].object.source.value = "missing".into();
+    assert_eq!(
+        validate_snapshot(&snapshot).unwrap_err().code,
+        ComparisonErrorCode::InvalidBinding
+    );
+}

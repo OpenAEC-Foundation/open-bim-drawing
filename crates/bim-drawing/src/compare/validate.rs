@@ -39,7 +39,7 @@ fn rect(a: &Option<Rect2>, b: &Option<Rect2>) -> bool {
     }
 }
 
-fn view(v: &ComparisonView, side: ComparisonSide) -> Result<(), ComparisonFailure> {
+pub(super) fn view(v: &ComparisonView, side: ComparisonSide) -> Result<(), ComparisonFailure> {
     let err = |code, message| fail(code, Some(side), message);
     let c = &v.context;
     if v.snapshot_contract_version != 1 || c.generation.output_contract_version != 1 {
@@ -82,18 +82,6 @@ fn view(v: &ComparisonView, side: ComparisonSide) -> Result<(), ComparisonFailur
         return Err(err(
             ComparisonErrorCode::InvalidContext,
             "Only canonical downward world-plane snapshots without crop are qualified",
-        ));
-    }
-    if v.completion != Completion::Complete {
-        return Err(err(
-            ComparisonErrorCode::IncompleteView,
-            "Partial views cannot replace the accepted baseline",
-        ));
-    }
-    if v.preparation != PreparationQualification::Qualified {
-        return Err(err(
-            ComparisonErrorCode::UnqualifiedPreparation,
-            "Unlocalized preparation failure",
         ));
     }
     if v.lines.len() > 1_000_000 || v.objects.len() > 1_000_000 || v.sources.len() > 1_000_000 {
@@ -232,6 +220,25 @@ pub(super) fn pair(
     }
     view(previous, ComparisonSide::Previous)?;
     view(current, ComparisonSide::Current)?;
+    for (side, v) in [
+        (ComparisonSide::Previous, previous),
+        (ComparisonSide::Current, current),
+    ] {
+        if v.completion != Completion::Complete {
+            return Err(fail(
+                ComparisonErrorCode::IncompleteView,
+                Some(side),
+                "Partial views cannot replace the accepted baseline",
+            ));
+        }
+        if v.preparation != PreparationQualification::Qualified {
+            return Err(fail(
+                ComparisonErrorCode::UnqualifiedPreparation,
+                Some(side),
+                "Unlocalized preparation failure",
+            ));
+        }
+    }
     let a = &previous.context;
     let b = &current.context;
     if !policy.allowed_generation_pairs.iter().any(|p| {
