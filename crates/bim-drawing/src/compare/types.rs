@@ -178,3 +178,48 @@ impl std::fmt::Display for ComparisonFailure {
     }
 }
 impl std::error::Error for ComparisonFailure {}
+
+/// Local to the comparison view named by the report, never a persistent handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ComparisonLineIndex(pub usize);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndpointOrientation {
+    Preserved,
+    Reversed,
+}
+
+#[derive(Clone, Debug)]
+pub struct UnchangedLineMatch {
+    pub previous: ComparisonLineIndex,
+    pub current: ComparisonLineIndex,
+    pub orientation: EndpointOrientation,
+    pub endpoint_errors_metres: [f64; 2],
+    pub presentation_changed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UnmatchedReason {
+    NoUnchangedCandidate,
+    Ambiguous,
+    Ineligible(IneligibilityReason),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnmatchedLine {
+    pub line: ComparisonLineIndex,
+    pub reason: UnmatchedReason,
+}
+
+#[derive(Clone, Debug)]
+pub struct CorrespondenceReport {
+    pub previous_result_id: PersistentId,
+    pub current_result_id: PersistentId,
+    pub policy: RevisionedId,
+    pub matches: Vec<UnchangedLineMatch>,
+    pub previous_unmatched: Vec<UnmatchedLine>,
+    pub current_unmatched: Vec<UnmatchedLine>,
+    /// Number of source/role/spatial candidate pairs actually examined, including
+    /// rejected endpoint comparisons. Not a performance or certainty score.
+    pub candidate_pairs: usize,
+}
