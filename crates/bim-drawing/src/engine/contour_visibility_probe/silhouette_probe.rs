@@ -1,4 +1,5 @@
 //! Bounded direct-edge experiment. No production provider or profile.
+mod comparison;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 const BOUNDARY: u8 = 1;
@@ -281,11 +282,13 @@ fn reversed_winding_and_delivery_order_preserve_candidates() {
     let mut reversed = p.clone();
     for mesh in reversed["scene"]["meshes"].as_array_mut().unwrap() {
         let indices = mesh["indices"].as_array_mut().unwrap();
-        for t in indices.chunks_exact_mut(3) {
+        for t in indices.as_chunks_mut::<3>().0 {
             t.swap(0, 2);
         }
         let groups: Vec<_> = indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .rev()
             .flat_map(|t| t.to_vec())
             .collect();
