@@ -266,14 +266,19 @@ making tracked mode the default.
 
 1. Implement and qualify the core comparison with synthetic independent fixtures.
 2. Implement OCS saved snapshots, supported anchor transfer and v2 bootstrap
-   against **unchanged SharedV2**. Submit an upstream OCS PR pinned to an immutable
-   tested core commit reachable from main. Do not silently include #1 here.
-3. After the OCS consumer gate passes and the transition is accepted upstream,
-   implement #1 under explicit new semantics (`downward-plan/3`, proposed profile
+   against **unchanged SharedV2**, with separate headless/persistence tests.
+3. Then implement #1 under explicit new semantics (`downward-plan/3`, proposed profile
    `ObjectScopedV3`) while retaining existing v1/v2 interpretation. Add only its
    tested comparison pairs. Use the same-input v2 bootstrap for old files.
-4. Qualify the #1 unchanged-line/changed-line matrix and one real OCS integration
-   round before enabling v3 for OCS. Experiments may run earlier in core tests.
+4. Qualify both changes together in one real OCS integration round and submit
+   **one OCS PR** pinned to a tested immutable core commit reachable from main.
+   Keep independent commits/tests for comparison and #1. This combines the
+   expensive host qualification, not their geometry/continuity assertions.
+
+The user explicitly approved this combined OCS delivery on 7 December after
+discussing build cost. It supersedes the earlier two-PR/sequential-upstream-merge
+proposal. #2 and later issues are outside this round; do not await an intermediate
+maintainer merge before implementing the already authorized #1 follow-up.
 
 The #1 gate is: a persisted old v2 drawing can open, bootstrap, save/reopen and
 reload with unchanged lines keeping their source handles; new corrected edges

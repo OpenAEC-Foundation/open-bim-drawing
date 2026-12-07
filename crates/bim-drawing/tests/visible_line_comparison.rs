@@ -240,3 +240,30 @@ fn candidate_budget_failure_is_atomic_and_index_avoids_unrelated_lines() {
         "candidate search is bounded spatially"
     );
 }
+
+#[test]
+fn coincident_equal_object_ids_in_different_sources_remain_independent() {
+    let mut old = view();
+    let mut second = old.objects[0].clone();
+    second.key.source.value = "T".into();
+    old.sources.push(SourceSnapshot {
+        identity: second.key.source.clone(),
+        revision: "other-ifc".into(),
+    });
+    let mut other = old.lines[0].clone();
+    other.contributors[0].object = second.key.clone();
+    old.objects.push(second);
+    old.lines.push(other);
+    let mut new = old.clone();
+    new.sources.reverse();
+    new.objects.reverse();
+    new.lines.reverse();
+    let report = compare(&old, &new);
+    assert_eq!(report.matches.len(), 2);
+    for pair in report.matches {
+        assert_eq!(
+            old.lines[pair.previous.0].contributors[0].object,
+            new.lines[pair.current.0].contributors[0].object
+        );
+    }
+}

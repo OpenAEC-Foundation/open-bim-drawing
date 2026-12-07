@@ -20,6 +20,11 @@ The [roadmap compatibility review](../specs/2026-12-07-continuity-roadmap-audit.
 defines future-change negative cases and the #19 preparation/bootstrap constraint;
 it does not add their production capabilities to this implementation slice.
 
+**Approved delivery update, 7 December:** the user chose transition plus #1 in
+one OCS PR/integration round. Execute Tasks 1-6 first with focused tests, then #1
+as independently tested core commits, then the combined final consumer gates and
+one PR. No intermediate upstream merge is required; #2 and later issues stay out.
+
 ## Global constraints
 
 - First slice: unique one-to-one unchanged whole visible lines, not moved lines,
@@ -317,6 +322,8 @@ actual reload summary/preview UI, locale entries and `docs/ifc-projection.md`.
   gates, plus native/WASM compile checks for changed shared paths. Preserve the
   selected profiles/features/target caches, use the installed web-step adapter
   only if this baseline matches its qualified route, and disclose unrelated CI.
+- [ ] Apply those expensive final consumer/profile/browser gates after Task 7's
+  authorized #1 code is included, not once per intermediate core change.
 - [ ] Obtain one fresh whole-change review, fix important findings, integrate
   reviewed core commits to main, then pin their immutable SHA in OCS and verify
   the final pins in both `crates/ocs_ifc/Cargo.toml` (two drawing crates) and
@@ -324,15 +331,16 @@ actual reload summary/preview UI, locale entries and `docs/ifc-projection.md`.
   accidentally resolving two core revisions. Submit the OCS upstream PR; no
   maintainer merge is assumed.
 
-### Task 7: Gate the subsequent #1 delivery
+### Task 7: Implement the authorized #1 follow-up and qualify the combined PR
 
-**Files:** Update issues #7/#1 and add a separate #1 implementation plan after
-the transition is qualified. Later code anchors:
+**Files:** Update issues #7/#1 and add a bounded #1 implementation plan after
+the transition's focused tests are qualified. Code anchors:
 `crates/bim-drawing/src/{input.rs,lib.rs,engine/}` and profile/continuity tests;
 OCS view/profile tags, bootstrap target and immutable pins.
 
-**Consumes:** Passing Tasks 1-6 and upstream acceptance of the transition.
-**Produces:** A bounded release gate, not a completed #1 implementation.
+**Consumes:** Passing comparison/adapter/persistence/bootstrap tests from Tasks
+1-6. Final expensive Task 6 gates are deferred until this task's code is ready.
+**Produces:** Separately tested #1 implementation plus one combined OCS PR.
 
 - [ ] Preserve source-scoped coincidence, batch-partition and contributor
   fixtures from the direct-silhouette probe; keep silhouettes/#2 out of #1.
@@ -344,7 +352,7 @@ OCS view/profile tags, bootstrap target and immutable pins.
   unresolved. Test old v2 bootstrap to v3 on one frozen IFC input, and v3 snapshot
   reload after save/reopen with no v2 recomputation.
 - [ ] Run one actual OCS integration round for #1, report intended geometry and
-  reference changes, and submit its own upstream pin/enablement PR. Do not claim
+  reference changes, and submit the combined transition/#1 upstream PR. Do not claim
   automatic preservation of every dimension or removal of v2 support.
 - [ ] Audit own worktrees/refs/pins/cache needs after each integration; remove
   only own obsolete integrated branches. Preserve other tasks' unique material.
@@ -399,8 +407,9 @@ same-input bootstrap limits, endpoint semantics and persistence failure behavior
 were checked against the spec. The OCS codec and current-path gates are explicit
 implementation prerequisites, not capabilities claimed by this plan.
 
-This plan does not execute any task or authorize enabling #1 today. The previous
-inline execution preference is retained; implementation starts after plan review.
+The user authorized inline execution and then the combined #1 follow-up on
+7 December. No approval is implied for merging the OCS PR into upstream; that
+remains the maintainer's decision.
 
 Planning-only source audit, 7 December: core main and the reused task worktree
 started at `3d71b50`; remote core had only main. The task worktree's untracked
