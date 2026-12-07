@@ -1,4 +1,6 @@
 //! Source-attributed projection of borrowed evaluated meshes.
+/// Bounded comparison of saved visible strokes, independent of CAD state.
+pub mod compare;
 pub mod input;
 pub mod output;
 use output::*;
