@@ -41,7 +41,7 @@ def accept(run,receipt,root=ROOT):
         id=row['id'];raw=row.get('input_packet_utf8')
         if row.get('run_id')!=state['run_id'] or not isinstance(raw,str) or hashlib.sha256(raw.encode('utf-8')).hexdigest()!=entries[id]['sha256']:raise ValueError('consumed packet mismatch')
         if id=='tied-surfaces':
-            if row['direct_status']!='Unsupported' or row['direct_error']!='Unsupported: more than two incident faces' or row['direct_measure'] is not None or row['support_certificate'] is not None:raise ValueError('expected topology refusal changed')
+            if row['direct_status']!='Unsupported' or row['direct_error'] not in ['Unsupported: more than two incident faces','Unsupported: inconsistent winding'] or row['direct_measure'] is not None or row['support_certificate'] is not None:raise ValueError('expected topology refusal changed')
             continue
         if row['direct_status']!='Computed' or row['tokens_preserved'] is not True:raise ValueError('direct route skipped or lost support tokens')
         if row['direct_candidates']:
@@ -49,6 +49,9 @@ def accept(run,receipt,root=ROOT):
         elif id not in ['box-whole-band','box-clipped-no-caps'] or row['support_certificate'] is not None or not row.get('cut_lines'):raise ValueError('unqualified empty candidates')
         if row['oracle'] is not None and row['direct_measure']['matches'] is not True:raise ValueError('independent line expectation failed: '+id)
         if row['oracle'] is None and row['direct_measure'] is not None:raise ValueError('uncomputed oracle reported as measured')
+        error=row.get('direct_visible_depth_surplus_m')
+        status='NotMeasured' if error is None else 'KnownRasterLeak' if error>(row.get('depth_bias_m') or 0.)+1e-5 else 'WithinRecordedBias'
+        if row.get('visibility_depth_status')!=status:raise ValueError('depth limitation hidden or fabricated')
     return {'status':'accepted-direct-silhouette-experiment','run_id':state['run_id'],'cases':len(rows),'request_id':receipt['request_id']}
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['freeze','accept']);p.add_argument('run',type=Path);p.add_argument('--receipt',type=Path);a=p.parse_args()

@@ -170,6 +170,11 @@ fn run_case(p: &Value, raw: &str) -> Value {
         row["pixel_m"] = json!(pixel);
         row["depth_bias_m"] = json!(bias);
         row["direct_visible_depth_surplus_m"] = json!(depth_surplus(id, &visible.stage.segments));
+        row["visibility_depth_status"] = json!(match depth_surplus(id, &visible.stage.segments) {
+            None => "NotMeasured",
+            Some(error) if error > bias.unwrap_or(0.) + 1e-5 => "KnownRasterLeak",
+            Some(_) => "WithinRecordedBias",
+        });
         row["direct_visible"] = segment_json(&visible.stage.segments);
         row["direct_candidates"]=json!(candidates.iter().map(|c| json!({"original":c.original,"ends":c.ends,"kinds":c.kinds,
             "faces":c.faces.iter().map(|f|json!({"object":f.object,"source":r.input.scene.object(ObjectHandle(f.object)).unwrap().source.0,"mesh":f.mesh,"triangle":f.ordinal,"placement":{"scale":f.placement.metres_per_unit,"linear":f.placement.linear,"translation":f.placement.translation_metres},"declarations":f.declarations,"points":f.points,"normal":f.normal})).collect::<Vec<_>>()
@@ -200,6 +205,14 @@ fn cylinder_hole_roof_and_cut_follow_independent_line_expectations() {
         );
         assert_eq!(row["tokens_preserved"], true);
     }
+}
+#[test]
+fn correct_uv_coverage_does_not_hide_raster_depth_leaks() {
+    let raw = std::fs::read_to_string(packet_path("crossing")).unwrap();
+    let row = run_case(&serde_json::from_str(&raw).unwrap(), &raw);
+    assert_eq!(row["direct_measure"]["matches"], true);
+    assert!(row["direct_visible_depth_surplus_m"].as_f64().unwrap() > 1.9);
+    assert_eq!(row["visibility_depth_status"], "KnownRasterLeak");
 }
 #[test]
 #[ignore = "Explicit fresh frozen direct silhouette comparison"]

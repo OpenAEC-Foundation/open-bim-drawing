@@ -16,7 +16,7 @@ class QualificationTests(unittest.TestCase):
         (archive/'manifest.json').write_text(json.dumps({'freeze_digest':probe.base.digest(archive/'freeze.json'),'files':[{'name':'ramp.json','sha256':probe.base.digest(archive/'ramp.json')}]}))
         self.run=self.root/'compat-runs'/'direct-a';self.state=probe.freeze(self.run,self.root);self.run.mkdir()
         self.receipt=self.run.with_suffix('.receipt.json');self.receipt.write_text(json.dumps({'admitted':True,'drain_confirmed':True,'exit_code':0,'request_id':'real-unit-fixture','finished_utc':'2099-01-01T00:00:00+00:00'}))
-        self.row={'id':'ramp','run_id':self.state['run_id'],'input_packet_utf8':(archive/'ramp.json').read_text(),'direct_status':'Computed','direct_candidates':[{}],'direct_visible':[],'support_certificate':True,'tokens_preserved':True,'oracle':[[[0,0],[1,0]]],'direct_measure':{'matches':True}}
+        self.row={'id':'ramp','run_id':self.state['run_id'],'input_packet_utf8':(archive/'ramp.json').read_text(),'direct_status':'Computed','direct_candidates':[{}],'direct_visible':[],'support_certificate':True,'tokens_preserved':True,'oracle':[[[0,0],[1,0]]],'direct_measure':{'matches':True},'visibility_depth_status':'NotMeasured'}
         self.write([self.row])
     def tearDown(self):self.roster.stop();self.tmp.cleanup()
     def write(self,rows):
