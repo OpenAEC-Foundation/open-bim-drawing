@@ -36,9 +36,25 @@ exposed an omitted APPID in the in-memory test fixture. Registering the APPID
 on the exported clone was the targeted correction. The final local gate on
 `1c1a95937` subsequently passed all 17 IFC app tests, writing and reading both
 synthetic formats with the expected v2 tag. Its receipt confirms exit 0 and
-Job drain. Final WASM/browser acceptance remains open. No user model is
+Job drain. Final local WASM/browser acceptance remains open. No user model is
 exported or committed.
 Suite integration remains deferred until the developer's modular build release.
+
+The next CI run for head `1c1a95937` checks GitHub's synthetic merge
+`14b2d5d2a3d8d1c220bb3b5be7b9d6848744d770` against upstream `85fc35155`;
+this is a newer upstream graph than the local frozen candidate. Its
+[WASM check passed](https://github.com/HakanSeven12/OpenCADStudio/actions/runs/48024011187/job/147331954686).
+Windows passed all 4,284 app tests, 373 IO tests and the 15 + 19 adapter/storage
+tests, then stopped at two MCP tests (105 passed): an unavailable render facade
+and a pinned tool-schema digest mismatch. The MCP source files, action-name
+list and plot schema inputs are byte-identical between this synthetic merge
+and its upstream parent; the migration did not change those schema inputs.
+This source attribution is not a separately executed upstream-baseline test.
+Linux passed 4,283 app tests and failed the same annotative text-scale case.
+Both Python jobs again passed 61 and failed the drag-preview case, with one
+ignored. Consequently the whole CI is not green. The earlier civil icon failure
+was not reached by this newer Windows run and must not be reported as its
+failure. No additional upstream fixes are included.
 
 ## Implemented core
 
@@ -82,10 +98,12 @@ unload/reload and unload/save/reopen, two placed instances, obsolete parent
 INSERT guards, and recording of removed, changed and added live entities.
 Actual native application tests now exercise keep/accept, undo/redo, failed
 placement rollback, obsolete preview guards, legacy open, and invalid/missing
-IFC reloads. All 17 focused IFC cases and all 97 broader XREF cases passed on
-the final production source. The complete `ocs_io` library suite passed
-373 tests with three explicit probes ignored. Each command has an authoritative
-successful exit and Job-drain receipt; these are not inferred from compilation.
+IFC reloads. All 17 focused IFC cases passed locally on final source
+`1c1a95937`. The earlier 97-case XREF gate and full 373-case IO gate used the
+original dependency baseline; the independent merged-graph app/IO runs above
+provide the subsequent coverage. Local successful commands have authoritative
+exit and Job-drain receipts; CI successes come from the corresponding workflow
+logs, not from the interrupted local commands.
 
 An explicit probe used the user's SampleHouse IFC without copying it into the
 repository. It reproduced its CSG fallback. An unqualified tracked initializer
