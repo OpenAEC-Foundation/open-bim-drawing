@@ -1,6 +1,6 @@
 # Bounded line comparison and OCS integration
 
-Status on 7 December 2026: **core implemented, reviewed and published; OCS
+Status on 8 December 2026: **core implemented, reviewed and published; OCS
 integration qualification in progress**. This report does not qualify an OCS
 release or claim that the consumer integration is complete.
 
@@ -9,16 +9,35 @@ Initial OCS baseline: `eb97af1986129c663dfe6afbd9d20124e1f0a6c2`. All executed
 counts below refer to that baseline and Document `8742935e` unless stated
 otherwise. Draft [OCS #4380](https://github.com/HakanSeven12/OpenCADStudio/pull/4380)
 is published. A necessary one-time merge against upstream `970bf9364` adopts
-Document `1f073d33` / acadrust `14042541`; fresh native qualification of that
-merged dependency graph is **OPEN**. All three drawing dependencies retain the
+Document `1f073d33` / acadrust `14042541`; native qualification of that
+merged dependency graph is recorded below. All three drawing dependencies retain the
 immutable core commit above. The obsolete web request was withdrawn before
 admission; it supplies no build or drain result.
 
-On merged commit `fa1a343a7`, GitHub's architecture, scripts, lint and security
-checks passed. The WASM check found an upstream native REST module included
-without its target guard; those files are identical to the new baseline. A
-separate minimal guard fix is required before the actual browser bundle can be
-qualified. This is not a full native-suite or WASM success claim.
+On merged commit `fa1a343a7`, GitHub's architecture, scripts and security jobs
+reported success. The lint workflow is informational and is not a strict
+whole-tree formatting/Clippy gate. The WASM check found an upstream native REST module included
+without its target guard; those files were identical to the new baseline.
+The subsequent upstream correction is described below; the actual browser
+bundle remains unqualified.
+
+8 December update: independent Windows CI on `fa1a343a7` passed all **4,165 app
+tests**, **373 IO tests**, and **15 + 19 headless IFC/storage tests**. The total
+Windows workflow failed on the unrelated civil icon sizing test. Linux's app
+run passed 4,164 tests and failed the annotative dimension text-scale case;
+Python drag-preview integration failed on both platforms. Those paths remain
+outside this migration. These are CI results, not fabricated receipts for the
+interrupted local command. The upstream REST guard was subsequently taken
+from Hakan's `6634fcb42` with a provenance-preserving cherry-pick.
+
+An optional synthetic DWG/DXF export was added to the existing native keep/
+accept test to qualify the actual browser flow. Its first roundtrip correctly
+exposed an omitted APPID in the in-memory test fixture. Registering the APPID
+on the exported clone was the targeted correction. The final local gate on
+`1c1a95937` subsequently passed all 17 IFC app tests, writing and reading both
+synthetic formats with the expected v2 tag. Its receipt confirms exit 0 and
+Job drain. Final WASM/browser acceptance remains open. No user model is
+exported or committed.
 Suite integration remains deferred until the developer's modular build release.
 
 ## Implemented core
@@ -88,14 +107,16 @@ presentation, failed placement rollback and retention of failed IFC row state.
 The final WASM build, browser flow and final source/cache cleanup remain
 **OPEN**. The combined upstream PR is a draft; no OCS production adoption is claimed.
 
-The broad native app suite is not green: 4,128 passed, six failed and 16 were
-ignored. Four failures concern `tool_windows` keyboard/dialog focus; one is
+An earlier local broad app run on the original baseline/fix pass reported
+4,128 passed, six failed and 16 ignored. Four failures concerned
+`tool_windows` keyboard/dialog focus; one was
 `variable_pages::every_variable_has_a_reference_page` (DYNPROMPT and
 XREFOVERRIDE pages), and one is the 120-second
 `model_import::damaged_sat_bodies_survive_mass_properties_and_a_save` timeout.
 Those code paths were untouched. The exact upstream baseline's native CI was
 cancelled, so this report does not claim independent proof that the failures
-predate this change. They remain outside the agreed migration scope.
+predated this change. The subsequent full Windows app CI on the merged source
+passed as recorded above; no unrelated fixes were bundled in this migration.
 
 ## Executed indicative measurements
 
