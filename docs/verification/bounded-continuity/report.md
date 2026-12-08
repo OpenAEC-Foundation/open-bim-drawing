@@ -1,8 +1,9 @@
 # Bounded line comparison and OCS integration
 
-Status on 8 December 2026: **core implemented, reviewed and published; OCS
-integration qualification in progress**. This report does not qualify an OCS
-release or claim that the consumer integration is complete.
+Status on 8 December 2026: **core implemented, reviewed and published; frozen OCS
+candidate locally qualified, including the actual web UI**. Upstream draft
+PR #4380 remains subject to maintainer review, current-base integration and CI;
+this report does not qualify an OCS release.
 
 Core revision: `fd08f2dcd57a3315750121cae47b54e7d02b77de`, reachable from `main`.
 Initial OCS baseline: `eb97af1986129c663dfe6afbd9d20124e1f0a6c2`. All executed
@@ -18,8 +19,8 @@ On merged commit `fa1a343a7`, GitHub's architecture, scripts and security jobs
 reported success. The lint workflow is informational and is not a strict
 whole-tree formatting/Clippy gate. The WASM check found an upstream native REST module included
 without its target guard; those files were identical to the new baseline.
-The subsequent upstream correction is described below; the actual browser
-bundle remains unqualified.
+The subsequent upstream correction and final browser qualification are described
+below.
 
 8 December update: independent Windows CI on `fa1a343a7` passed all **4,165 app
 tests**, **373 IO tests**, and **15 + 19 headless IFC/storage tests**. The total
@@ -36,7 +37,8 @@ exposed an omitted APPID in the in-memory test fixture. Registering the APPID
 on the exported clone was the targeted correction. The final local gate on
 `1c1a95937` subsequently passed all 17 IFC app tests, writing and reading both
 synthetic formats with the expected v2 tag. Its receipt confirms exit 0 and
-Job drain. Final local WASM/browser acceptance remains open. No user model is
+Job drain. Final local WASM/browser acceptance subsequently passed on
+`b098b796ec98f5dc4fac8b6395f0715850475f37`, as detailed below. No user model is
 exported or committed.
 Suite integration remains deferred until the developer's modular build release.
 
@@ -112,7 +114,56 @@ v2 with a warning. Both DWG and DXF reopened that view. Removing only the faulty
 product's representation in a private temporary copy then allowed a qualified
 v2-to-v3 transition. No user source file was changed.
 
-## Review fixes and remaining gates
+## Final web and browser qualification
+
+The complete app, original release worker and publication chain succeeded on
+OCS `b098b796e`, with separate authoritative exit-0 and Job-drain receipts for
+all three phases. It uses Rust 1.98.0, Trunk 0.22.1 and wasm-bindgen 0.2.108,
+the existing cache/profile choices and no explicit feature selection. A
+process-local PATH filter excludes only the nonfunctional Windows Python Store
+alias; no global environment or upstream worker script was changed.
+
+Actual browser execution exposed a WASM archive-linkage problem missed by the
+native tests and WASM type check: private command inventory registrations in
+the blocks module were absent, making XRELOAD unknown. A small WASM-only module
+linkage anchor retains those registrations without changing compiler profiles,
+dependencies or invoking constructors manually. The existing web-save smoke
+now asserts that XRELOAD is recognized in a new drawing. The final change is
+WASM-only; the 17 native tests above were executed on `1c1a95937`, whose native
+code and dependency graph are unchanged by this fix.
+
+The real headless Edge acceptance passed on the complete `b098b796e` bundle:
+
+- Typed XREF, XATTACH and XRELOAD work; new IFC attachment selects tracked v3.
+- Opening the synthetic legacy DWG retains v2. Reload offers eight unchanged
+  lines, zero new lines and one unresolved attachment; Keep retains v2.
+- Upgrade selects v3; actual undo restores v2 and redo restores the accepted
+  tracked token.
+- DWG and DXF save/reopen retain that token and profile; typed reload succeeds
+  without another transition dialog. A second visual pass confirmed the
+  visible geometry after zoom-to-extents and roundtrip.
+- Typed IFC2PLAN creates eight ordinary CAD lines, independently of XREF.
+
+The deliberately unsupported anchor remains unresolved with a warning instead
+of silently moving to another line. Detailed source-handle assertions belong
+to the native tests; the browser checks UI, history, metadata roundtrip and
+visible geometry. IFCCAD persistence remains unqualified.
+
+Browser receipts `d10bb153edbc4a54a94263ba993f08c6` and
+`577ee2236b73433d9e5c95bfb8a1e74c` both confirm exit 0 and Job drain.
+Web phase receipts are `e5c46c32b02f4d50b7d8bd1b66e7df0b` (app),
+`b409213a56304a0396f1ab1195ee406d` (worker) and
+`8d4c849db3474d82b85e3411386ddedc` (publication). Selected synthetic fixtures,
+screenshots and receipts are retained locally; no user IFC is committed.
+
+Final PR head `b098b796e` is pushed. At the final audit, newer upstream main
+`690dd3120` introduces one manifest conflict: keep the tested drawing pin
+`fd08f2d` while adopting upstream's consistent Document pin across manifests
+and lockfile. That would be a different dependency graph and is not qualified
+by the frozen-candidate results above. No final-head CI checks were reported
+at this audit; the earlier CI results remain attributed to their exact heads.
+
+## Review fixes and upstream status
 
 The independent review found one critical and seven important OCS lifecycle
 issues. The single fix pass has reproduced and corrected the component-level
@@ -122,8 +173,9 @@ map. The copy-map regression includes a valid independent pre-reload save contro
 
 The single fix pass also corrected actual UI flags/history, targeted upgrade
 presentation, failed placement rollback and retention of failed IFC row state.
-The final WASM build, browser flow and final source/cache cleanup remain
-**OPEN**. The combined upstream PR is a draft; no OCS production adoption is claimed.
+The final WASM build and browser flow passed as recorded above. The combined
+upstream PR remains a draft pending current-base integration and maintainer
+review; no OCS production adoption is claimed.
 
 An earlier local broad app run on the original baseline/fix pass reported
 4,128 passed, six failed and 16 ignored. Four failures concerned
