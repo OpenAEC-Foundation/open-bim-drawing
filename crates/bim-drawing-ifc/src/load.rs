@@ -82,6 +82,52 @@ pub(crate) fn backend_diagnostics(
     warnings
 }
 
+pub(crate) fn geometry_quality(stats: &ifc_lite_processing::ProcessingStats) -> IfcGeometryQuality {
+    let mut quality = IfcGeometryQuality {
+        unlocalized: stats.refused_prepass_records != 0
+            || stats.degenerate_triangles_dropped != 0
+            || stats.refused_input_elements != 0,
+        affected_step_ids: Default::default(),
+    };
+    let has_failures = stats.total_csg_failures != 0 || stats.products_with_failures != 0;
+    let Some(details) = &stats.geometry_diagnostics else {
+        quality.unlocalized |= has_failures;
+        return quality;
+    };
+    // Pinned IFClite30 diagnostics contract6. Top-N detail is not automatically
+    // complete: reconcile both distinct-product and total-failure counts.
+    quality.unlocalized |= details.schema_version != 6
+        || details.total_unsupported_items != 0
+        || details.total_budget_refusals != 0
+        || details.oversized_ref_drops != 0;
+    // Opening counts and measured no-op statistics alone report no failed or
+    // dropped geometry. They must not invalidate otherwise proven bindings.
+    let hosts: Vec<_> = details
+        .worst_hosts
+        .iter()
+        .filter(|h| h.csg_failures != 0)
+        .collect();
+    quality
+        .affected_step_ids
+        .extend(hosts.iter().map(|h| h.product_id));
+    let total = hosts
+        .iter()
+        .try_fold(0u64, |sum, h| sum.checked_add(h.csg_failures));
+    if has_failures
+        || !hosts.is_empty()
+        || details.total_csg_failures != 0
+        || details.products_with_failures != 0
+    {
+        quality.unlocalized |= quality.affected_step_ids.contains(&0)
+            || hosts.len() != quality.affected_step_ids.len()
+            || hosts.len() as u64 != stats.products_with_failures
+            || total != Some(stats.total_csg_failures)
+            || details.total_csg_failures != stats.total_csg_failures
+            || details.products_with_failures != stats.products_with_failures;
+    }
+    quality
+}
+
 /// Load with strict rejection of reported CSG failures.
 pub fn load_ifc(bytes: &[u8], options: &IfcLoadOptions) -> Result<IfcLoadReport, IfcLoadError> {
     load_ifc_with_csg_policy(bytes, options, IfcCsgFailurePolicy::Reject)
@@ -182,6 +228,7 @@ pub fn load_ifc_with_policy(
     }
     let mut objects = BTreeMap::<u32, IfcObjectMetadata>::new();
     let mut converted = vec![];
+    let mut orientations = BTreeMap::new();
     let mut decoder = ifc_lite_core::EntityDecoder::new(content);
     for mesh in result.meshes {
         if matches!(
@@ -219,6 +266,10 @@ pub fn load_ifc_with_policy(
                 bounds.max_metres[k] = bounds.max_metres[k].max(v as f64);
             }
         }
+        orientations.entry(mesh.express_id).or_insert_with(|| {
+            let product = decoder.decode_by_id(mesh.express_id).ok()?;
+            crate::feature_orientation::certified(&product, &mut decoder)
+        });
         let object = objects
             .entry(mesh.express_id)
             .or_insert_with(|| IfcObjectMetadata {
@@ -262,7 +313,10 @@ pub fn load_ifc_with_policy(
         .collect();
     Ok(IfcLoadReport {
         model: PreparedIfc {
+            geometry_quality: geometry_quality(&result.stats),
             meshes,
+            orientations: objects.keys().map(|id| orientations[id]).collect(),
+            features: std::sync::OnceLock::new(),
             objects: objects.into_values().collect(),
             storeys,
             anchor,

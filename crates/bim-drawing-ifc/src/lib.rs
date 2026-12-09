@@ -1,5 +1,6 @@
 //! Reusable IFC preparation, separate from the format-independent projection core.
 use bim_drawing::output::PersistentId;
+mod feature_orientation;
 
 #[derive(Clone, Debug)]
 pub struct IfcSourceDescriptor {
@@ -66,7 +67,17 @@ pub struct IfcObjectMetadata {
     pub bounds_local_metres: Option<Bounds3>,
 }
 #[derive(Debug)]
+pub struct IfcGeometryQuality {
+    /// False only when all reported preparation uncertainty is localized.
+    pub unlocalized: bool,
+    /// Known affected products; when unlocalized is true this may be incomplete.
+    pub affected_step_ids: std::collections::BTreeSet<u32>,
+}
+#[derive(Debug)]
 pub struct PreparedIfc {
+    pub(crate) geometry_quality: IfcGeometryQuality,
+    pub(crate) orientations: Vec<Option<[[f64; 3]; 3]>>,
+    pub(crate) features: std::sync::OnceLock<Vec<Option<features::GeometryFeature>>>,
     pub(crate) meshes: Vec<IfcMesh>,
     pub(crate) objects: Vec<IfcObjectMetadata>,
     pub(crate) storeys: Vec<IfcStorey>,
@@ -84,6 +95,9 @@ pub(crate) struct IfcMesh {
     pub indices: Vec<u32>,
 }
 impl PreparedIfc {
+    pub fn geometry_quality(&self) -> &IfcGeometryQuality {
+        &self.geometry_quality
+    }
     /// GlobalIds duplicated anywhere among source IfcRoot instances, including
     /// products without a representation. These are never persistent object IDs.
     pub fn ambiguous_global_ids(&self) -> impl Iterator<Item = &str> {
@@ -113,6 +127,7 @@ pub struct IfcLoadReport {
 mod admission;
 mod plan;
 pub use plan::*;
+mod features;
 mod load;
 mod storeys;
 pub use load::{load_ifc, load_ifc_with_csg_policy, load_ifc_with_policy};

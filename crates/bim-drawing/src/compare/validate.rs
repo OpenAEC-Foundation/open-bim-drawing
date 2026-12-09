@@ -198,6 +198,15 @@ pub(super) fn pair(
     current: &ComparisonView,
     policy: &ComparisonPolicy,
 ) -> Result<(), ComparisonFailure> {
+    pair_context(previous, current, policy, true)
+}
+
+pub(super) fn pair_context(
+    previous: &ComparisonView,
+    current: &ComparisonView,
+    policy: &ComparisonPolicy,
+    require_qualified: bool,
+) -> Result<(), ComparisonFailure> {
     if !revision(&policy.identity)
         || policy.identity.identity.scheme != "bim-drawing.comparison"
         || policy.identity.identity.value != "unchanged-visible-line"
@@ -225,14 +234,14 @@ pub(super) fn pair(
         (ComparisonSide::Previous, previous),
         (ComparisonSide::Current, current),
     ] {
-        if v.completion != Completion::Complete {
+        if require_qualified && v.completion != Completion::Complete {
             return Err(fail(
                 ComparisonErrorCode::IncompleteView,
                 Some(side),
                 "Partial views cannot replace the accepted baseline",
             ));
         }
-        if v.preparation != PreparationQualification::Qualified {
+        if require_qualified && v.preparation != PreparationQualification::Qualified {
             return Err(fail(
                 ComparisonErrorCode::UnqualifiedPreparation,
                 Some(side),

@@ -1,8 +1,10 @@
 //! Comparison of already materialized visible strokes. No handles, persistence,
 //! dimension semantics or physical source-feature identity are inferred here.
+mod features;
 mod match_lines;
 mod types;
 mod validate;
+pub use features::*;
 pub use types::*;
 
 /// Check a saved packet's structural integrity. Success preserves its recorded

@@ -1,4 +1,67 @@
 use crate::*;
+
+#[test]
+fn comparison_quality_localizes_only_complete_failure_coverage() {
+    use ifc_lite_geometry::{GeometryDiagnostics, WorstHost};
+    let host = |id| WorstHost {
+        product_id: id,
+        ifc_type: "IFCWALL".into(),
+        openings: 1,
+        csg_failures: 1,
+        first_failure_label: Some("kernel".into()),
+        bbox: None,
+        triangle_count: None,
+    };
+    let mut stats = ifc_lite_processing::ProcessingStats {
+        total_csg_failures: 2,
+        products_with_failures: 2,
+        geometry_diagnostics: Some(GeometryDiagnostics {
+            total_csg_failures: 2,
+            products_with_failures: 2,
+            worst_hosts: vec![host(40), host(41)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let quality = load::geometry_quality(&stats);
+    assert!(!quality.unlocalized);
+    assert_eq!(
+        quality.affected_step_ids.into_iter().collect::<Vec<_>>(),
+        vec![40, 41]
+    );
+    stats
+        .geometry_diagnostics
+        .as_mut()
+        .unwrap()
+        .worst_hosts
+        .pop();
+    assert!(load::geometry_quality(&stats).unlocalized);
+    stats
+        .geometry_diagnostics
+        .as_mut()
+        .unwrap()
+        .worst_hosts
+        .push(host(40));
+    assert!(
+        load::geometry_quality(&stats).unlocalized,
+        "duplicate details do not cover the second object"
+    );
+    stats.geometry_diagnostics.as_mut().unwrap().worst_hosts = vec![host(40), host(41)];
+    stats.degenerate_triangles_dropped = 1;
+    assert!(load::geometry_quality(&stats).unlocalized);
+    assert!(
+        !load::geometry_quality(&ifc_lite_processing::ProcessingStats {
+            geometry_diagnostics: Some(GeometryDiagnostics {
+                hosts_with_openings: 1,
+                silent_no_ops: 1,
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .unlocalized,
+        "informational diagnostics alone are not a reuse failure"
+    );
+}
 #[test]
 fn failure_details_and_nonfatal_geometry_loss_survive() {
     let stats = ifc_lite_processing::ProcessingStats {
