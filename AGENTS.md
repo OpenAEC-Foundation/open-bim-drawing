@@ -54,12 +54,16 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
   the authorized build coordinator. Keep indefinite preview servers outside
   the slot. Apply the user's computer-wide build/storage instructions as well.
 
-# CI-built integration artifacts
+# Choosing local builds or CI artifacts
 
-- For future consumer integration checks, first try having GitHub Actions build
-  the required application or complete web bundle and reuse its downloadable
-  artifact for local runtime/browser testing. Avoid duplicating an available,
-  suitable CI build with a heavy local compilation.
+- Choose the build route per change and required acceptance check. Neither local
+  compilation nor GitHub Actions is the default for every feature. Consider the
+  affected core/adapter/UI, target and platform, usable existing artifacts, warm
+  local caches, CI queue/build/download time and load on the user's computer.
+- Use focused local tests for short feedback where appropriate. Reuse a matching
+  CI application or complete web bundle for runtime/browser testing when that
+  avoids duplicate heavy work; prefer a warm local build or local debugging when
+  it better serves the change. Briefly record the reason before a heavy build.
 - Inspect what the workflow actually executes. `cargo check` is not an executable
   or a complete app/worker bundle, and green CI is not evidence that an untested
   browser interaction works.
@@ -75,7 +79,7 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
   improvement through the owning repository's normal contribution process.
   Local builds remain appropriate for unavailable variants and specific local
   debugging; record the reason and retain the shared build runner rules.
-- This preference does not cancel or retune an already running/queued build.
+- This assessment does not cancel or retune an already running/queued build.
   Let existing work finish under its frozen source, configuration and policy.
 
 # Development viewers
