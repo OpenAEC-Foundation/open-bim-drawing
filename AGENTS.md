@@ -54,6 +54,30 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
   the authorized build coordinator. Keep indefinite preview servers outside
   the slot. Apply the user's computer-wide build/storage instructions as well.
 
+# CI-built integration artifacts
+
+- For future consumer integration checks, first try having GitHub Actions build
+  the required application or complete web bundle and reuse its downloadable
+  artifact for local runtime/browser testing. Avoid duplicating an available,
+  suitable CI build with a heavy local compilation.
+- Inspect what the workflow actually executes. `cargo check` is not an executable
+  or a complete app/worker bundle, and green CI is not evidence that an untested
+  browser interaction works.
+- Verify the artifact's exact source revision (including any synthetic merge),
+  dependency pins, target, features and profile. A web artifact must contain the
+  matching app, worker and required assets. Record which artifact was tested;
+  do not present an older artifact as qualification of newer source.
+- Serve the artifact with the required headers and run the relevant real
+  integration flows. Focused core/adapter tests remain the first checks; browser
+  acceptance is grouped around relevant web changes or integration milestones,
+  rather than requiring a full local app rebuild for every core edit.
+- If no suitable artifact is available, consider a scoped CI-artifact workflow
+  improvement through the owning repository's normal contribution process.
+  Local builds remain appropriate for unavailable variants and specific local
+  debugging; record the reason and retain the shared build runner rules.
+- This preference does not cancel or retune an already running/queued build.
+  Let existing work finish under its frozen source, configuration and policy.
+
 # Development viewers
 
 - Never open a project development viewer visibly in the Codex/ChatGPT side panel.
