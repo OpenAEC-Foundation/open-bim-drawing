@@ -30,7 +30,8 @@ pub fn project(request: ProjectionRequest<'_>) -> ProjectionResult {
     project_with_profile(request, input::ProjectionProfile::SharedV2)
 }
 
-/// Project with explicit, version-bound geometry semantics. The legacy profile
+/// Project using the selected generation route. Current reports its actual
+/// semantics/output stamp; it is not a frozen old algorithm. The legacy profile
 /// accepts only the original OCS evaluated-f32 contract; it never approximates
 /// unsupported settings or upgrades a persisted reference implicitly.
 pub fn project_with_profile(

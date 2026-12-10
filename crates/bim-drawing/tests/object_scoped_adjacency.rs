@@ -116,11 +116,8 @@ fn only_declared_adjacency_groups_split_one_objects_surface() {
     ] {
         s.adjacency_groups = groups;
         assert!(validate_request(&s.request("v2-validation")).is_err());
-        validate_request_with_profile(
-            &s.request("v3-validation"),
-            ProjectionProfile::Current,
-        )
-        .unwrap();
+        validate_request_with_profile(&s.request("v3-validation"), ProjectionProfile::Current)
+            .unwrap();
         let r = projected(&s, ProjectionProfile::Current);
         assert_eq!(r.view.segments.len(), count);
         assert_eq!(!sources_at(&r.view, [0.5, 0.5]).is_empty(), diagonal);
