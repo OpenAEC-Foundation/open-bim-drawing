@@ -109,6 +109,7 @@ and per-line sample-step guards. Add these private request-wide ceilings:
 | Triangle-to-tile references | 16,777,216 |
 | Base plus refinement point queries | 16,777,216 |
 | Point/triangle tests | 67,108,864 |
+| Emitted contributor references | 16,777,216 |
 
 All sizes/counters use checked arithmetic and fallible bulk allocations.
 Exhaustion returns `projection.resource_limit` with no replacement view; numerical

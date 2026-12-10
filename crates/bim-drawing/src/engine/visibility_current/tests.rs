@@ -98,7 +98,7 @@ fn supporting_surface_keeps_edge() {
 fn broad_shadow_refines_both_transitions_without_losing_depth_or_contributors() {
     let mut s = surface(0.);
     s.options.visibility.long_side_pixels = 128;
-    for p in s.meshes[0].0.chunks_exact_mut(3) {
+    for p in s.meshes[0].0.as_chunks_mut::<3>().0 {
         p[0] = 0.25 + p[0] * 0.5;
     }
     let out = visible(
@@ -136,12 +136,12 @@ fn tile_corner_and_outer_max_are_covered_under_translation_and_reversal() {
         for reversed in [false, true] {
             let mut s = surface(0.);
             s.options.visibility.long_side_pixels = 64;
-            for p in s.meshes[0].0.chunks_exact_mut(3) {
+            for p in s.meshes[0].0.as_chunks_mut::<3>().0 {
                 p[0] += shift;
                 p[1] += shift;
             }
             if reversed {
-                for t in s.meshes[0].1.chunks_exact_mut(3) {
+                for t in s.meshes[0].1.as_chunks_mut::<3>().0 {
                     t.swap(0, 2);
                 }
             }
@@ -190,7 +190,7 @@ fn occluder_only_batches_and_f32_match_reordered_f64() {
 fn out_of_band_and_edge_on_faces_do_not_occlude() {
     for z in [1., -6.] {
         let mut s = surface(0.);
-        for p in s.meshes[0].0.chunks_exact_mut(3) {
+        for p in s.meshes[0].0.as_chunks_mut::<3>().0 {
             p[2] = z;
         }
         assert_eq!(
@@ -272,7 +272,7 @@ fn uncertain_nonzero_area_is_a_numerical_failure() {
 #[test]
 fn subpixel_shadow_is_a_documented_sampling_limit() {
     let mut s = surface(0.);
-    for p in s.meshes[0].0.chunks_exact_mut(3) {
+    for p in s.meshes[0].0.as_chunks_mut::<3>().0 {
         p[0] = 0.51 + p[0] * 0.0001;
     }
     let out = visible(

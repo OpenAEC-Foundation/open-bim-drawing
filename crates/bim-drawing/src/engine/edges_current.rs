@@ -18,6 +18,26 @@ mod tests {
     use super::*;
     use crate::test_support::FixtureScene;
     #[test]
+    fn both_grazing_faces_do_not_invent_an_internal_silhouette() {
+        let mut s = FixtureScene::empty();
+        s.add(
+            vec![0., 0., -1., 1., 0., -1., 0., 0., -2., 1., 0., -2.],
+            vec![0, 1, 2, 1, 3, 2],
+            0,
+        );
+        s.batches[0].flags = Participation {
+            cut: false,
+            project: true,
+            occlude: false,
+        };
+        let mut tables = source::build_tables(&s);
+        let out = feature_edges(&s.request("both-grazing"), &mut tables).unwrap();
+        assert!(out.incomplete_objects.is_empty());
+        assert!(!out.stage.segments.iter().any(
+            |e| tables.attributions[e.contributors[0].0].kind == DerivationKind::SilhouetteEdge
+        ));
+    }
+    #[test]
     fn review_degenerate_incident_face_suppresses_only_affected_silhouette() {
         let mut s = cylinder();
         let middle = (s.meshes[0].0.len() / 3) as u32;
@@ -122,13 +142,15 @@ mod tests {
     fn whole_shell_reversal_and_triangle_order_keep_classification() {
         let mut s = cylinder();
         let expected = signature(&s);
-        for triangle in s.meshes[0].1.chunks_exact_mut(3) {
+        for triangle in s.meshes[0].1.as_chunks_mut::<3>().0 {
             triangle.swap(0, 2);
         }
         assert_eq!(signature(&s), expected);
         let reordered: Vec<_> = s.meshes[0]
             .1
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .rev()
             .flatten()
             .copied()

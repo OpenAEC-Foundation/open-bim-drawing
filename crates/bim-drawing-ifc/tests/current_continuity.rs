@@ -164,7 +164,7 @@ fn generated(
     old: &ComparisonView,
     profile: ProjectionProfile,
 ) -> (ComparisonView, FeatureEvidenceSet) {
-    let model = load_ifc(
+    let model = load_ifc_with_policy(
         bytes,
         &IfcLoadOptions {
             source: IfcSourceDescriptor {
@@ -172,6 +172,10 @@ fn generated(
                 coordinate_system: old.context.coordinate_system.clone(),
             },
             profile: IfcPreparationProfile::OcsCompatibleV1,
+        },
+        IfcLoadPolicy {
+            csg_failures: IfcCsgFailurePolicy::Warn,
+            object_identity: IfcIdentityPolicy::AllowSnapshotLocal,
         },
     )
     .unwrap()
@@ -226,6 +230,14 @@ fn generated(
     };
     out.context.generation = v.generation.generator.clone();
     out.context.scene_revision = v.generation.scene_revision.clone();
+    out.context.preparation_revision = v.generation.preparation.revision.clone();
+    out.context.recipe.configuration = out.context.recipe.configuration.replace(
+        "downward-plan /3",
+        &format!(
+            "downward-plan /{}",
+            v.generation.generator.semantics.revision
+        ),
+    );
     out.sources = v.sources.clone();
     out.lines = v
         .segments
@@ -314,6 +326,14 @@ fn policy(old: &str) -> ComparisonPolicy {
 fn captured_v3_and_current_ifc_keep_proven_lines_and_source_features() {
     let (old, features) = saved();
     let source = include_bytes!("fixtures/current-continuity/source.ifc");
+    use sha2::Digest;
+    assert_eq!(
+        sha2::Sha256::digest(source)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        "146553adbae57f732d3997bee81a963d409020693fc71c74e1544116cfac6152"
+    );
     let (new, new_features) = current(source, &old);
     let compared = compare_feature_views(
         &old,

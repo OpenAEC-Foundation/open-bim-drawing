@@ -209,47 +209,7 @@ impl TriangleGrid {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn review_exact_collinear_wall_does_not_fail_visibility() {
-        assert_eq!(
-            depth_at([[0., 0., 1.], [5., 15., 1.], [3., 9., 2.]], [1., 1.]).unwrap(),
-            None
-        );
-    }
-    #[test]
-    fn review_rounded_zero_cannot_hide_a_nonzero_triangle() {
-        let e = 2f64.powi(-52);
-        let result = depth_at(
-            [[0., 0., 1.], [1., 1. - e, 1.], [1. - e, 1. - 2. * e, 1.]],
-            [0., 0.],
-        );
-        assert!(
-            result.is_err(),
-            "unresolved nonzero area must not become uncovered"
-        );
-    }
-    #[test]
-    fn review_skinny_triangle_cannot_extrapolate_outside_coverage() {
-        let result = depth_at(
-            [[0., 0., 1.], [1., 1., 1.], [1., 1. + 1e-14, 4.]],
-            [0.5, 0.5 - 1e-15],
-        );
-        assert!(
-            matches!(result, Ok(None) | Err(())),
-            "outside point acquired extrapolated depth: {result:?}"
-        );
-    }
-    #[test]
-    fn impossible_allocation_returns_resource_failure() {
-        let s = crate::test_support::FixtureScene::empty();
-        let err = zeros(&s.request("allocation"), usize::MAX).unwrap_err();
-        assert_eq!(err.diagnostics[0].code, "projection.resource_limit");
-    }
-}
-// Translated/scaled barycentric coordinates avoid products of absolute scene coordinates.
+// Certified orientation supplies containment and same-point barycentric depth.
 fn depth_at(t: Triangle, p: [f64; 2]) -> Result<Option<f64>, ()> {
     for k in 0..2 {
         let lo = t.iter().map(|v| v[k]).fold(f64::INFINITY, f64::min);
@@ -395,4 +355,45 @@ fn clip_triangle(t: Triangle, depth: f64) -> Result<([[f64; 3]; 8], usize), ()> 
         len = used;
     }
     Ok((points, len))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn review_exact_collinear_wall_does_not_fail_visibility() {
+        assert_eq!(
+            depth_at([[0., 0., 1.], [5., 15., 1.], [3., 9., 2.]], [1., 1.]).unwrap(),
+            None
+        );
+    }
+    #[test]
+    fn review_rounded_zero_cannot_hide_a_nonzero_triangle() {
+        let e = 2f64.powi(-52);
+        let result = depth_at(
+            [[0., 0., 1.], [1., 1. - e, 1.], [1. - e, 1. - 2. * e, 1.]],
+            [0., 0.],
+        );
+        assert!(
+            result.is_err(),
+            "unresolved nonzero area must not become uncovered"
+        );
+    }
+    #[test]
+    fn review_skinny_triangle_cannot_extrapolate_outside_coverage() {
+        let result = depth_at(
+            [[0., 0., 1.], [1., 1., 1.], [1., 1. + 1e-14, 4.]],
+            [0.5, 0.5 - 1e-15],
+        );
+        assert!(
+            matches!(result, Ok(None) | Err(())),
+            "outside point acquired extrapolated depth: {result:?}"
+        );
+    }
+    #[test]
+    fn impossible_allocation_returns_resource_failure() {
+        let s = crate::test_support::FixtureScene::empty();
+        let err = zeros(&s.request("allocation"), usize::MAX).unwrap_err();
+        assert_eq!(err.diagnostics[0].code, "projection.resource_limit");
+    }
 }

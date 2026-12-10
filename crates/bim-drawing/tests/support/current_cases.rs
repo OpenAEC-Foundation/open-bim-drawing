@@ -92,7 +92,7 @@ pub fn crossing() -> FixtureScene {
 }
 pub fn broad_shadow() -> FixtureScene {
     let mut s = FixtureScene::quad();
-    for p in s.meshes[0].0.chunks_exact_mut(3) {
+    for p in s.meshes[0].0.as_chunks_mut::<3>().0 {
         p[2] = -3.;
     }
     s.ids.push("occluder".into());
@@ -110,7 +110,7 @@ pub fn broad_shadow() -> FixtureScene {
 pub fn wall_slab() -> FixtureScene {
     let mut s = FixtureScene::cube();
     s.ids.push("slab".into());
-    for p in s.meshes[0].0.chunks_exact_mut(3) {
+    for p in s.meshes[0].0.as_chunks_mut::<3>().0 {
         p[0] *= 0.2;
         p[1] *= 4.;
     }
