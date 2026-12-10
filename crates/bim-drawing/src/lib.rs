@@ -41,6 +41,6 @@ pub fn project_with_profile(
     match profile {
         input::ProjectionProfile::SharedV2 => engine::project(&request),
         input::ProjectionProfile::OcsLegacyV1 => engine::legacy_ocs::project(&request),
-        input::ProjectionProfile::ObjectScopedV3 => engine::project_object_scoped(&request),
+        input::ProjectionProfile::Current => engine::project_current(&request),
     }
 }

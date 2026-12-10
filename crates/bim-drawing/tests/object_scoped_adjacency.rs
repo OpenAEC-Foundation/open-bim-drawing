@@ -39,8 +39,8 @@ fn coincident_objects_keep_all_sources_and_frozen_v2_behavior() {
         .view
         .segments
         .is_empty());
-    let r = projected(&s, ProjectionProfile::ObjectScopedV3);
-    assert_eq!(r.view.generation.generator.semantics.revision, "3");
+    let r = projected(&s, ProjectionProfile::Current);
+    assert_eq!(r.view.generation.generator.semantics.revision, "4");
     assert_eq!(r.view.segments.len(), 4);
     for p in [[0.5, 0.], [1., 0.5], [0.5, 1.], [0., 0.5]] {
         assert_eq!(sources_at(&r.view, p), ["S:A", "T:A"]);
@@ -67,7 +67,7 @@ fn mesh_batch_and_material_partitioning_never_creates_a_triangulation_diagonal()
         second.style = Some("other-style".into());
         s.batches.push(second);
         for _ in 0..2 {
-            let r = projected(&s, ProjectionProfile::ObjectScopedV3);
+            let r = projected(&s, ProjectionProfile::Current);
             assert_eq!(r.view.segments.len(), 4);
             assert!(sources_at(&r.view, [0.5, 0.5]).is_empty());
             assert_eq!(sources_at(&r.view, [0.5, 0.]), ["S:A"]);
@@ -83,7 +83,7 @@ fn shared_mesh_placements_and_duplicate_delivery_have_distinct_meanings() {
     let mut second = batch(0, 0..2, 1);
     second.placement.translation_metres[0] = 3.;
     s.batches.push(second);
-    let r = projected(&s, ProjectionProfile::ObjectScopedV3);
+    let r = projected(&s, ProjectionProfile::Current);
     assert_eq!(r.view.segments.len(), 8);
     assert_eq!(sources_at(&r.view, [0.5, 0.]), ["S:A"]);
     assert_eq!(sources_at(&r.view, [3.5, 0.]), ["S:B"]);
@@ -91,7 +91,7 @@ fn shared_mesh_placements_and_duplicate_delivery_have_distinct_meanings() {
     let mut duplicate = batch(0, 0..2, 0);
     duplicate.material = Some(0);
     s.batches.push(duplicate);
-    let r = projected(&s, ProjectionProfile::ObjectScopedV3);
+    let r = projected(&s, ProjectionProfile::Current);
     assert_eq!(r.view.segments.len(), 4);
     assert!(r.view.segments.iter().all(|l| l.contributors.len() == 2));
 }
@@ -118,17 +118,17 @@ fn only_declared_adjacency_groups_split_one_objects_surface() {
         assert!(validate_request(&s.request("v2-validation")).is_err());
         validate_request_with_profile(
             &s.request("v3-validation"),
-            ProjectionProfile::ObjectScopedV3,
+            ProjectionProfile::Current,
         )
         .unwrap();
-        let r = projected(&s, ProjectionProfile::ObjectScopedV3);
+        let r = projected(&s, ProjectionProfile::Current);
         assert_eq!(r.view.segments.len(), count);
         assert_eq!(!sources_at(&r.view, [0.5, 0.5]).is_empty(), diagonal);
     }
     let mut s = coincident();
     s.adjacency_groups = vec![Some(AdjacencyGroup(1)), Some(AdjacencyGroup(1))];
     assert_eq!(
-        projected(&s, ProjectionProfile::ObjectScopedV3)
+        projected(&s, ProjectionProfile::Current)
             .view
             .segments
             .len(),
@@ -140,9 +140,9 @@ fn only_declared_adjacency_groups_split_one_objects_surface() {
 fn groups_do_not_repurpose_seam_join_intent_and_diagnostics_are_object_scoped() {
     let mut s = FixtureScene::quad();
     s.batches[0].seam = Some(SeamGroup(1));
-    assert!(project_with_profile(s.request("seam"), ProjectionProfile::ObjectScopedV3).is_err());
+    assert!(project_with_profile(s.request("seam"), ProjectionProfile::Current).is_err());
     s.batches[0].seam = None;
     s.meshes[0].1[3..6].copy_from_slice(&[0, 3, 2]);
-    let r = projected(&s, ProjectionProfile::ObjectScopedV3);
+    let r = projected(&s, ProjectionProfile::Current);
     assert!(r.diagnostics.iter().any(|d|d.code=="derivation.ambiguous_topology" && matches!(&d.target,DiagnosticTarget::Object(k) if k.identity==Identity::Persistent(PersistentId{scheme:"fixture".into(),value:"A".into()}))));
 }

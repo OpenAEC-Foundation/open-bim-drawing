@@ -161,12 +161,10 @@ pub(crate) fn validate_profile(
                 "Seam groups are not implemented",
             );
         }
-        if profile != ProjectionProfile::ObjectScopedV3
-            && s.adjacency_group(BatchHandle(i)).is_some()
-        {
+        if profile != ProjectionProfile::Current && s.adjacency_group(BatchHandle(i)).is_some() {
             return err(
                 "input.unsupported_request",
-                "Adjacency partitions require ObjectScopedV3",
+                "Adjacency partitions require Current",
             );
         }
         let m = s.mesh(b.mesh).unwrap();

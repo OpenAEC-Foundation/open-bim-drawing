@@ -1,15 +1,15 @@
 use std::ops::Range;
 
-/// Versioned geometry semantics. Legacy is frozen for already persisted OCS
+/// Geometry generation selection; Current reports its actual semantics stamp. Legacy is frozen for already persisted OCS
 /// references. SharedV2 remains the API default; object-isolated generation is
-/// available through explicit ObjectScopedV3 selection. Unsupported inputs fail.
+/// available through explicit Current selection. Unsupported inputs fail.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProjectionProfile {
     #[default]
     SharedV2,
     OcsLegacyV1,
-    /// Object-scoped adjacency with explicit optional within-object partitions.
-    ObjectScopedV3,
+    /// Qualified current object-scoped projection, including mesh silhouettes.
+    Current,
 }
 
 // Dense, zero-based indices into one frozen scene. Never persistent identities.
@@ -135,7 +135,7 @@ pub struct BatchRef<'a> {
 /// handles and snapshot-local identities are never cross-result matching keys.
 pub trait ProjectionScene: Sync {
     /// Optional explicit topology partition. Render buffers/materials/parts do
-    /// not imply partitions. Only ObjectScopedV3 currently supports this input.
+    /// not imply partitions. Only Current currently supports this input.
     fn adjacency_group(&self, _batch: BatchHandle) -> Option<AdjacencyGroup> {
         None
     }

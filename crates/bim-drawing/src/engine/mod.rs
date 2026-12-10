@@ -3,12 +3,10 @@ mod consolidate;
 mod contour_visibility_probe;
 mod cut;
 mod edges;
-#[cfg(test)]
 mod edges_current;
 pub(crate) mod legacy_ocs;
 pub(crate) mod source;
 mod visibility;
-#[cfg(test)]
 mod visibility_current;
 pub(crate) struct RawSegment {
     pub ends: [[f64; 3]; 2],
@@ -23,34 +21,52 @@ pub(crate) fn length([a, b]: [[f64; 3]; 2]) -> f64 {
 }
 use crate::{input::*, output::*, validate::failure};
 pub(crate) fn project(r: &ProjectionRequest<'_>) -> ProjectionResult {
-    project_scoped(r, false)
+    project_scoped(r)
 }
-pub(crate) fn project_object_scoped(r: &ProjectionRequest<'_>) -> ProjectionResult {
-    project_scoped(r, true)
-}
-fn project_scoped(r: &ProjectionRequest<'_>, per_object: bool) -> ProjectionResult {
-    let s = r.input.scene;
-    let mut t = source::build_tables(s);
-    let stage = cut::cut(r, &mut t)?;
-    let mut diagnostics = stage.diagnostics;
-    let projected = if per_object {
-        edges::feature_edges_with_scope(r, &mut t, true)?
-    } else {
-        edges::feature_edges(r, &mut t)?
-    };
-    diagnostics.extend(projected.diagnostics);
-    let visible = visibility::visible(r, projected.segments)?;
+pub(crate) fn project_current(r: &ProjectionRequest<'_>) -> ProjectionResult {
+    let mut tables = source::build_tables(r.input.scene);
+    let cut = cut::cut(r, &mut tables)?;
+    let candidates = edges_current::feature_edges(r, &mut tables)?;
+    let visible = visibility_current::visible(r, candidates.stage.segments)?;
+    let consolidated = consolidate::consolidate(r, cut.segments, visible.stage.segments, &tables)?;
+    let mut diagnostics = cut.diagnostics;
+    diagnostics.extend(candidates.stage.diagnostics);
     diagnostics.extend(visible.stage.diagnostics);
-    let consolidated = consolidate::consolidate(r, stage.segments, visible.stage.segments, &t)?;
     diagnostics.extend(consolidated.diagnostics);
-    finish(
+    let mut report = finish(
         r,
-        t,
+        tables,
         consolidated.segments,
         diagnostics,
         visible.evaluation,
         "downward-plan",
-        if per_object { "3" } else { "2" },
+        "4",
+    )?;
+    report.view.generation.generator.output_contract_version = 2;
+    for object in candidates.incomplete_objects {
+        report.view.coverage[object].projection = WorkStatus::Incomplete;
+        report.view.completion = Completion::Partial;
+    }
+    Ok(report)
+}
+fn project_scoped(r: &ProjectionRequest<'_>) -> ProjectionResult {
+    let mut tables = source::build_tables(r.input.scene);
+    let cut = cut::cut(r, &mut tables)?;
+    let candidates = edges::feature_edges(r, &mut tables)?;
+    let visible = visibility::visible(r, candidates.segments)?;
+    let consolidated = consolidate::consolidate(r, cut.segments, visible.stage.segments, &tables)?;
+    let mut diagnostics = cut.diagnostics;
+    diagnostics.extend(candidates.diagnostics);
+    diagnostics.extend(visible.stage.diagnostics);
+    diagnostics.extend(consolidated.diagnostics);
+    finish(
+        r,
+        tables,
+        consolidated.segments,
+        diagnostics,
+        visible.evaluation,
+        "downward-plan",
+        "2",
     )
 }
 
