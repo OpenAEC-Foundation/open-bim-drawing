@@ -17,6 +17,29 @@ pub(super) fn feature_edges(
 mod tests {
     use super::*;
     use crate::test_support::FixtureScene;
+    #[test]
+    fn review_degenerate_incident_face_suppresses_only_affected_silhouette() {
+        let mut s = cylinder();
+        let middle = (s.meshes[0].0.len() / 3) as u32;
+        s.meshes[0].0.extend([1., 1., -2.]);
+        s.meshes[0].1.extend([0, 24, middle]);
+        s.batches[0].range.end += 1;
+        let mut tables = source::build_tables(&s);
+        let out = feature_edges(&s.request("invalid-incident"), &mut tables).unwrap();
+        assert!(out.incomplete_objects.contains(&0));
+        let sides: Vec<_> = out
+            .stage
+            .segments
+            .iter()
+            .filter(|e| (e.ends[0][0] - e.ends[1][0]).abs() > 1.99)
+            .collect();
+        assert_eq!(
+            sides.len(),
+            1,
+            "invalid third face did not suppress its silhouette"
+        );
+        assert!((sides[0].ends[0][1] + 1.).abs() < 1e-10);
+    }
     fn cylinder() -> FixtureScene {
         let mut s = FixtureScene::empty();
         s.view.depth_metres = 5.;

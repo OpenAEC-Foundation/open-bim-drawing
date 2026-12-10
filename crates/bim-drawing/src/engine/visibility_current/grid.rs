@@ -47,12 +47,19 @@ impl TriangleGrid {
             let mesh = r.input.scene.mesh(b.mesh).unwrap();
             for ti in b.triangles.clone() {
                 let t = cut::triangle(r, &b, &mesh, ti);
-                let poly = visibility::polygon_clip(
-                    visibility::polygon_clip(t.to_vec(), 0., true),
-                    r.input.view.depth_metres,
-                    false,
-                );
-                for k in 1..poly.len().saturating_sub(1) {
+                let min = t.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+                let max = t.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
+                if max < 0. || min > r.input.view.depth_metres {
+                    continue;
+                }
+                let (poly, used) = clip_triangle(t, r.input.view.depth_metres).map_err(|_| {
+                    failure(
+                        r,
+                        "visibility.numerical_failure",
+                        "Uncertain clipped triangle",
+                    )
+                })?;
+                for k in 1..used.saturating_sub(1) {
                     if triangles.len() >= limits.triangles {
                         return Err(resource(r));
                     }
@@ -206,6 +213,36 @@ impl TriangleGrid {
 mod tests {
     use super::*;
     #[test]
+    fn review_exact_collinear_wall_does_not_fail_visibility() {
+        assert_eq!(
+            depth_at([[0., 0., 1.], [5., 15., 1.], [3., 9., 2.]], [1., 1.]).unwrap(),
+            None
+        );
+    }
+    #[test]
+    fn review_rounded_zero_cannot_hide_a_nonzero_triangle() {
+        let e = 2f64.powi(-52);
+        let result = depth_at(
+            [[0., 0., 1.], [1., 1. - e, 1.], [1. - e, 1. - 2. * e, 1.]],
+            [0., 0.],
+        );
+        assert!(
+            result.is_err(),
+            "unresolved nonzero area must not become uncovered"
+        );
+    }
+    #[test]
+    fn review_skinny_triangle_cannot_extrapolate_outside_coverage() {
+        let result = depth_at(
+            [[0., 0., 1.], [1., 1., 1.], [1., 1. + 1e-14, 4.]],
+            [0.5, 0.5 - 1e-15],
+        );
+        assert!(
+            matches!(result, Ok(None) | Err(())),
+            "outside point acquired extrapolated depth: {result:?}"
+        );
+    }
+    #[test]
     fn impossible_allocation_returns_resource_failure() {
         let s = crate::test_support::FixtureScene::empty();
         let err = zeros(&s.request("allocation"), usize::MAX).unwrap_err();
@@ -221,37 +258,141 @@ fn depth_at(t: Triangle, p: [f64; 2]) -> Result<Option<f64>, ()> {
             return Ok(None);
         }
     }
-    let a = [t[1][0] - t[0][0], t[1][1] - t[0][1]];
-    let b = [t[2][0] - t[0][0], t[2][1] - t[0][1]];
-    let scale = a.into_iter().chain(b).map(f64::abs).fold(0., f64::max);
-    if scale == 0. {
+    let uv = t.map(|p| [p[0], p[1]]);
+    let area = orientation(uv[0], uv[1], uv[2])?;
+    if area == 0. {
         return Ok(None);
     }
-    if !scale.is_finite() {
+    let numerators = [
+        orientation(uv[1], uv[2], p)?,
+        orientation(uv[2], uv[0], p)?,
+        orientation(uv[0], uv[1], p)?,
+    ];
+    if numerators
+        .iter()
+        .any(|v| *v != 0. && v.is_sign_positive() != area.is_sign_positive())
+    {
+        return Ok(None);
+    }
+    let scale = (0..2)
+        .flat_map(|k| [(t[1][k] - t[0][k]).abs(), (t[2][k] - t[0][k]).abs()])
+        .fold(0., f64::max);
+    if !scale.is_finite() || (area / scale / scale).abs() <= 32. * f64::EPSILON {
         return Err(());
     }
-    let a = a.map(|v| v / scale);
-    let b = b.map(|v| v / scale);
-    let q = [(p[0] - t[0][0]) / scale, (p[1] - t[0][1]) / scale];
-    let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
-    let det = cross(a, b);
-    if det == 0. {
-        return Ok(None);
-    }
-    let error = 32. * f64::EPSILON;
-    if !det.is_finite() || det.abs() <= error {
-        return Err(());
-    }
-    let u = cross(q, b) / det;
-    let v = cross(a, q) / det;
-    let tolerance = error / det.abs();
-    if u < -tolerance || v < -tolerance || u + v > 1. + tolerance {
-        return Ok(None);
-    }
-    let depth = t[0][2] + u * (t[1][2] - t[0][2]) + v * (t[2][2] - t[0][2]);
+    let weights = numerators.map(|v| v / area);
+    let depth = weights[0] * t[0][2] + weights[1] * t[1][2] + weights[2] * t[2][2];
     if depth.is_finite() {
         Ok(Some(depth))
     } else {
         Err(())
     }
+}
+// Error-free sums and FMA product residuals distinguish certified zero from
+// cancellation. Fast signs use a conservative roundoff bound; uncertain cases
+// accumulate the original coordinate differences as a fixed-size expansion.
+fn two_sum(a: f64, b: f64) -> (f64, f64) {
+    let x = a + b;
+    let bv = x - a;
+    (x, (a - (x - bv)) + (b - bv))
+}
+fn orientation(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<f64, ()> {
+    let u = [two_sum(b[0], -a[0]), two_sum(b[1], -a[1])];
+    let v = [two_sum(c[0], -a[0]), two_sum(c[1], -a[1])];
+    if u.iter()
+        .chain(&v)
+        .any(|p| !p.0.is_finite() || !p.1.is_finite())
+    {
+        return Err(());
+    }
+    let left = u[0].0 * v[1].0;
+    let right = u[1].0 * v[0].0;
+    let det = left - right;
+    if !left.is_finite() || !right.is_finite() {
+        return Err(());
+    }
+    if det.abs() > 32. * f64::EPSILON * (left.abs() + right.abs()) {
+        return Ok(det);
+    }
+    let mut expansion = [0.; 32];
+    let mut len = 0;
+    for (x, y, sign) in [(u[0], v[1], 1.), (u[1], v[0], -1.)] {
+        for av in [x.0, x.1] {
+            for bv in [y.0, y.1] {
+                if av == 0. || bv == 0. {
+                    continue;
+                }
+                let product = av * bv;
+                if !product.is_finite() || product.abs() < f64::MIN_POSITIVE / f64::EPSILON {
+                    return Err(());
+                }
+                for term in [sign * av.mul_add(bv, -product), sign * product] {
+                    let mut next = [0.; 32];
+                    let mut n = 0;
+                    let mut q = term;
+                    for value in &expansion[..len] {
+                        let (sum, error) = two_sum(q, *value);
+                        if error != 0. {
+                            if n == 32 {
+                                return Err(());
+                            }
+                            next[n] = error;
+                            n += 1;
+                        }
+                        q = sum;
+                    }
+                    if q != 0. {
+                        if n == 32 {
+                            return Err(());
+                        }
+                        next[n] = q;
+                        n += 1;
+                    }
+                    expansion = next;
+                    len = n;
+                }
+            }
+        }
+    }
+    let value = expansion[..len].iter().sum::<f64>();
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(())
+    }
+}
+
+// A triangle clipped by two parallel planes needs at most five vertices.
+// Fixed scratch capacity avoids per-face heap allocation, including rejected faces.
+fn clip_triangle(t: Triangle, depth: f64) -> Result<([[f64; 3]; 8], usize), ()> {
+    let mut points = [[0.; 3]; 8];
+    points[..3].copy_from_slice(&t);
+    let mut len = 3;
+    for (z, above) in [(0., true), (depth, false)] {
+        let mut next = [[0.; 3]; 8];
+        let mut used = 0;
+        let mut push = |p: [f64; 3]| -> Result<(), ()> {
+            if used >= next.len() || !p.iter().all(|v| v.is_finite()) {
+                return Err(());
+            }
+            next[used] = p;
+            used += 1;
+            Ok(())
+        };
+        for i in 0..len {
+            let (a, b) = (points[i], points[(i + 1) % len]);
+            let inside = |p: [f64; 3]| if above { p[2] >= z } else { p[2] <= z };
+            if inside(a) {
+                push(a)?;
+            }
+            if inside(a) != inside(b) {
+                let mut p = edges::at([a, b], (z - a[2]) / (b[2] - a[2]));
+                p[2] = z;
+                push(p)?;
+            }
+        }
+        points = next;
+        len = used;
+    }
+    Ok((points, len))
 }

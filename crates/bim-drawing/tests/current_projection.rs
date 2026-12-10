@@ -92,3 +92,68 @@ fn empty_current_still_records_contract_two() {
         VisibilityEvaluation::NotNeeded
     ));
 }
+
+#[test]
+fn crossing_ramps_have_nearest_depth_and_correct_contributors_outside_fixed_bands() {
+    let s = support::current_cases::crossing();
+    let v = project_with_profile(s.request("crossing"), ProjectionProfile::Current)
+        .unwrap()
+        .view;
+    let VisibilityEvaluation::TriangleGrid(ref grid) = v.visibility else {
+        panic!("missing grid metadata")
+    };
+    let band = 3. * grid.sample_pixel_metres + grid.sample_pixel_metres / 1.5;
+    for segment in &v.segments {
+        for c in &segment.contributors {
+            let object = v.attributions[c.0].origin.object.0;
+            for i in 0..=20 {
+                let t = i as f64 / 20.;
+                let x = segment.ends_metres[0][0]
+                    + t * (segment.ends_metres[1][0] - segment.ends_metres[0][0]);
+                if (x - 0.5).abs() <= band {
+                    continue;
+                }
+                let own = if object == 0 { 1. + x } else { 2. - x };
+                assert!(
+                    own - (1. + x).min(2. - x) <= grid.depth_bias_metres + 1e-9,
+                    "rear contribution at {x}"
+                );
+            }
+        }
+    }
+    assert_eq!(support::sources_at(&v, [0.1, 0.]), ["S:A"]);
+    assert_eq!(support::sources_at(&v, [0.9, 0.]), ["S:B"]);
+}
+#[test]
+fn broad_occluder_preserves_independent_visible_intervals() {
+    let s = support::current_cases::broad_shadow();
+    let v = project_with_profile(s.request("shadow"), ProjectionProfile::Current)
+        .unwrap()
+        .view;
+    let total: f64 = v
+        .segments
+        .iter()
+        .map(|e| {
+            (e.ends_metres[1][0] - e.ends_metres[0][0])
+                .hypot(e.ends_metres[1][1] - e.ends_metres[0][1])
+        })
+        .sum();
+    assert!((total - 3.).abs() < 1e-4, "visible length {total}");
+    assert!(support::sources_at(&v, [0.5, 0.]).is_empty());
+    assert!(!support::sources_at(&v, [0.1, 0.]).is_empty());
+}
+#[test]
+fn wall_slab_keeps_cut_and_projected_geometry_separate() {
+    let s = support::current_cases::wall_slab();
+    let v = project_with_profile(s.request("junction"), ProjectionProfile::Current)
+        .unwrap()
+        .view;
+    assert_eq!(v.completion, Completion::Complete);
+    assert!(v.segments.iter().any(|e| e.role == ProjectionRole::Cut));
+    assert!(v
+        .segments
+        .iter()
+        .any(|e| e.role == ProjectionRole::Projected));
+    assert_eq!(support::sources_at(&v, [0.1, 0.]), ["S:A"]);
+    assert_eq!(support::sources_at(&v, [-1., 2.]), ["S:slab"]);
+}

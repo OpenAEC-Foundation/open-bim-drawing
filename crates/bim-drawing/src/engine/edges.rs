@@ -56,6 +56,7 @@ pub(super) fn feature_edges_policy(
     current: bool,
 ) -> Result<(StageOutput, BTreeSet<usize>), ProjectionFailure> {
     let mut incomplete = BTreeSet::new();
+    let mut invalid_edges = BTreeSet::new();
     let mut occurrences = BTreeMap::new();
     for i in 0..r.input.scene.batch_count() {
         let b = r.input.scene.batch(BatchHandle(i)).unwrap();
@@ -123,6 +124,13 @@ pub(super) fn feature_edges_policy(
         }
         if len <= 1e-12 {
             if current {
+                for k in 0..3 {
+                    let (a, b) = (key(c[k]), key(c[(k + 1) % 3]));
+                    let (a, b) = if a <= b { (a, b) } else { (b, a) };
+                    invalid_edges.insert((scope, a, b));
+                }
+            }
+            if current {
                 if let Some((object, _)) = scope {
                     incomplete.insert(object);
                 }
@@ -181,7 +189,7 @@ pub(super) fn feature_edges_policy(
         }
     }
     let mut segments = vec![];
-    for ((scope, _, _), e) in map {
+    for ((scope, ka, kb), e) in map {
         if e.faces > 2 || e.ambiguous_winding {
             diagnostics.push(Diagnostic {
                 code: "derivation.ambiguous_topology".into(),
@@ -205,7 +213,10 @@ pub(super) fn feature_edges_policy(
                 },
             });
         }
-        let reliable = e.faces <= 2 && !e.ambiguous_winding && !e.collision;
+        let reliable = e.faces <= 2
+            && !e.ambiguous_winding
+            && !e.collision
+            && !invalid_edges.contains(&(scope, ka, kb));
         if current && !reliable {
             if let Some((object, _)) = scope {
                 incomplete.insert(object);

@@ -294,6 +294,22 @@ fn empty_candidates_need_no_index() {
 }
 
 #[test]
+fn review_fragment_contributors_have_a_request_wide_budget() {
+    let s = FixtureScene::empty();
+    let mut candidate = line([[0., 0., 1.], [1., 0., 1.]]);
+    candidate.contributors.push(AttributionIndex(8));
+    let limits = VisibilityLimits {
+        references: 1,
+        ..VisibilityLimits::default()
+    };
+    let Err(failure) = visible_with_limits(&s.request("contributors"), vec![candidate], limits)
+    else {
+        panic!("unbounded contributor allocation")
+    };
+    assert_eq!(failure.diagnostics[0].code, "projection.resource_limit");
+}
+
+#[test]
 fn overflowing_extent_returns_resource_failure() {
     let s = surface(0.);
     let Err(failure) = visible(

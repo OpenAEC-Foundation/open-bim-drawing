@@ -50,6 +50,7 @@ fn visible_with_limits(
     let pixel = grid.record().sample_pixel_metres;
     let bias = grid.record().depth_bias_metres;
     let mut segments = Vec::new();
+    let mut contributor_references = 0usize;
     for edge in edges {
         let n = (length(edge.ends) / pixel * 1.5).ceil().max(1.);
         if !n.is_finite() || n > limits.line_steps as f64 {
@@ -75,10 +76,28 @@ fn visible_with_limits(
                 segments.try_reserve(1).map_err(|_| {
                     failure(r, "projection.resource_limit", "Fragment allocation failed")
                 })?;
-                segments.push(RawSegment {
-                    ends,
-                    contributors: edge.contributors.clone(),
-                });
+                contributor_references = contributor_references
+                    .checked_add(edge.contributors.len())
+                    .filter(|n| *n <= limits.references)
+                    .ok_or_else(|| {
+                        failure(
+                            r,
+                            "projection.resource_limit",
+                            "Fragment contributor references exceed limit",
+                        )
+                    })?;
+                let mut contributors = Vec::new();
+                contributors
+                    .try_reserve_exact(edge.contributors.len())
+                    .map_err(|_| {
+                        failure(
+                            r,
+                            "projection.resource_limit",
+                            "Contributor allocation failed",
+                        )
+                    })?;
+                contributors.extend_from_slice(&edge.contributors);
+                segments.push(RawSegment { ends, contributors });
             }
             Ok(())
         };

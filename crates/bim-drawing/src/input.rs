@@ -194,9 +194,14 @@ pub struct GeometryTolerances {
 
 #[derive(Clone, Debug)]
 pub struct DepthRasterOptions {
+    /// Resolution along the longest UV extent. Current uses this as its line
+    /// sampling scale; its triangle index uses tiles of 16 such pixels.
     pub long_side_pixels: u32,
+    /// Lower bound on the pixel/sampling scale in view-plane metres.
     pub min_pixel_metres: f64,
+    /// Absolute depth slack in metres for both raster and Current queries.
     pub absolute_bias_metres: f64,
+    /// Additional depth slack multiplied by the effective pixel size.
     pub pixel_bias: f64,
 }
 

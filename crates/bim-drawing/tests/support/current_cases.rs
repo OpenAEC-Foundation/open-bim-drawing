@@ -74,3 +74,58 @@ pub fn stacked() -> FixtureScene {
     s.add(p, vec![0, 1, 2, 0, 2, 3], 1);
     projected(s)
 }
+
+pub fn crossing() -> FixtureScene {
+    let mut s = FixtureScene::empty();
+    s.ids.push("B".into());
+    s.add(
+        vec![0., 0., -1., 1., 0., -2., 1., 1., -2., 0., 1., -1.],
+        vec![0, 1, 2, 0, 2, 3],
+        0,
+    );
+    s.add(
+        vec![0., 0., -2., 1., 0., -1., 1., 1., -1., 0., 1., -2.],
+        vec![0, 1, 2, 0, 2, 3],
+        1,
+    );
+    projected(s)
+}
+pub fn broad_shadow() -> FixtureScene {
+    let mut s = FixtureScene::quad();
+    for p in s.meshes[0].0.chunks_exact_mut(3) {
+        p[2] = -3.;
+    }
+    s.ids.push("occluder".into());
+    s.add(
+        vec![
+            0.25, -0.1, -1., 0.75, -0.1, -1., 0.75, 1.1, -1., 0.25, 1.1, -1.,
+        ],
+        vec![0, 1, 2, 0, 2, 3],
+        1,
+    );
+    let mut s = projected(s);
+    s.batches[1].flags.project = false;
+    s
+}
+pub fn wall_slab() -> FixtureScene {
+    let mut s = FixtureScene::cube();
+    s.ids.push("slab".into());
+    for p in s.meshes[0].0.chunks_exact_mut(3) {
+        p[0] *= 0.2;
+        p[1] *= 4.;
+    }
+    s.add(
+        vec![-1., -1., -0.5, 1., -1., -0.5, 1., 5., -0.5, -1., 5., -0.5],
+        vec![0, 1, 2, 0, 2, 3],
+        1,
+    );
+    for b in &mut s.batches {
+        b.flags = Participation {
+            cut: true,
+            project: true,
+            occlude: true,
+        };
+    }
+    s.view.depth_metres = 5.;
+    s
+}

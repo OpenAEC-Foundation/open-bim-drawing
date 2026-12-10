@@ -18,6 +18,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         ("ring", support::current_cases::ring()),
         ("roof", support::current_cases::roof()),
         ("stacked", support::current_cases::stacked()),
+        ("crossing", support::current_cases::crossing()),
+        ("broad-shadow", support::current_cases::broad_shadow()),
+        ("wall-slab", support::current_cases::wall_slab()),
     ] {
         let old = project_with_profile(scene.request(name), ProjectionProfile::SharedV2)
             .map_err(|e| format!("{e:?}"))?;
