@@ -5,6 +5,22 @@ Do not place project source checkouts in the user's `.codex/worktrees` directory
 Reuse or relocate an existing task worktree rather than creating duplicate work.
 Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers`.
 
+# V4 follow-up: workspace cleanup
+
+- After the V4 OCS implementation and the user's acceptance of its development
+  version, perform the agreed workspace cleanup and remind the user at that
+  milestone. Do not relocate active sources during qualification.
+- Preserve as much of the existing OCS build cache as possible. Source-path
+  changes can invalidate Cargo fingerprints; do not move or clear the active
+  consumer checkout/target just to improve directory names.
+- Use names matching the active task for future core worktrees; do not keep
+  reusing a historic task name for unrelated work. Remove obsolete task
+  worktrees/branches after integration and the existing uniqueness/pin checks.
+- The current audit and selected Suite source delta are recorded in
+  `outputs/workspace-organization/` in the first-floor-plan worktree.
+  Preserve unique source and selected verification/user fixtures before cleanup.
+  A reminder is not permission to delete other tasks' or user-owned material.
+
 # Branches, pull requests and cleanup
 
 - Use descriptive task branch names **without `codex/`** for new work.
