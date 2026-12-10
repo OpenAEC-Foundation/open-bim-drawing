@@ -1,0 +1,107 @@
+[
+  {
+    "case": "cylinder",
+    "completion": "Complete",
+    "current_segments": 4,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.0009765625,
+      "queries": 18546,
+      "references": 72240,
+      "tests": 78600,
+      "triangles": 48
+    },
+    "old_segments": 2,
+    "output_contract": 2
+  },
+  {
+    "case": "ring",
+    "completion": "Complete",
+    "current_segments": 8,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.001953125,
+      "queries": 18440,
+      "references": 29832,
+      "tests": 43420,
+      "triangles": 8
+    },
+    "old_segments": 8,
+    "output_contract": 2
+  },
+  {
+    "case": "roof",
+    "completion": "Complete",
+    "current_segments": 5,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.001953125,
+      "queries": 15367,
+      "references": 33540,
+      "tests": 36980,
+      "triangles": 4
+    },
+    "old_segments": 5,
+    "output_contract": 2
+  },
+  {
+    "case": "stacked",
+    "completion": "Complete",
+    "current_segments": 4,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.00048828125,
+      "queries": 24584,
+      "references": 66564,
+      "tests": 98336,
+      "triangles": 4
+    },
+    "old_segments": 5,
+    "output_contract": 2
+  },
+  {
+    "case": "crossing",
+    "completion": "Complete",
+    "current_segments": 8,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.00048828125,
+      "queries": 24616,
+      "references": 66564,
+      "tests": 98464,
+      "triangles": 4
+    },
+    "old_segments": 7,
+    "output_contract": 2
+  },
+  {
+    "case": "broad-shadow",
+    "completion": "Complete",
+    "current_segments": 6,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.0005859375000000001,
+      "queries": 10276,
+      "references": 37044,
+      "tests": 25770,
+      "triangles": 4
+    },
+    "old_segments": 6,
+    "output_contract": 2
+  },
+  {
+    "case": "wall-slab",
+    "completion": "Complete",
+    "current_segments": 12,
+    "generation": "4",
+    "grid": {
+      "pixel": 0.0029296875,
+      "queries": 12502,
+      "references": 12411,
+      "tests": 44754,
+      "triangles": 16
+    },
+    "old_segments": 12,
+    "output_contract": 2
+  }
+]

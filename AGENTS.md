@@ -173,3 +173,19 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
   prerequisite, and every format needs its own qualified mapping/roundtrip.
 - Read the relevant design and actual issue state before starting follow-up work;
   this route list describes the state agreed on 4 December 2026, not completion.
+
+
+## Current projection follow-up (10 December 2026)
+
+- `ProjectionProfile::Current` replaces the production `ObjectScopedV3` selector.
+  It reports downward-plan/4, output contract2, direct mesh silhouettes and
+  same-point triangle-grid visibility. Frozen V1/V2 and the SharedV2 default remain.
+- Do not retain/reintroduce a frozen V3 algorithm for compatibility. Saved V3
+  comparison snapshots remain supported; compare stored old geometry with new
+  output under explicit qualified pairs instead of regenerating the old algorithm.
+- Read docs/verification/visibility-silhouettes/report.md for actual gates and
+  remaining bounded visibility/topology limitations. Partial topology output
+  must not automatically replace an accepted XREF baseline.
+- Core qualification is distinct from consumer adoption. The new OCS integration
+  waits for the planned visual review; old accepted OCS results do not qualify
+  the new core pin/API/storage contract. Suite still waits for its modular baseline.

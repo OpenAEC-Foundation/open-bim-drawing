@@ -22,6 +22,15 @@ no unnecessary frozen V3 generator; stored V3 results remain comparable. Reuse a
 appropriate repository-local task worktree; preserve the unrelated dirty
 `2026-12-08-source-feature-reload.md` plan and unique `outputs/` files.
 
+## Execution status (10 December 2026)
+
+Core Tasks 1-5 are implemented and qualified: final workspace 250 passed/5 ignored,
+strict all-target Clippy and formatting passed. One fresh branch review's important
+findings were corrected with failing-then-passing regressions and expanded real IFC
+and captured V3 evidence. See [the report](../../verification/visibility-silhouettes/report.md).
+The geometric visual comparison is ready for user review. Task 6 remains pending
+that planned review; no OCS/Suite application build or integration is claimed.
+
 ## Global Constraints
 
 - Downward line projection only; preserve cuts, depth bands, source/occurrence
