@@ -42,7 +42,13 @@ fn rect(a: &Option<Rect2>, b: &Option<Rect2>) -> bool {
 pub(super) fn view(v: &ComparisonView, side: ComparisonSide) -> Result<(), ComparisonFailure> {
     let err = |code, message| fail(code, Some(side), message);
     let c = &v.context;
-    if v.snapshot_contract_version != 1 || c.generation.output_contract_version != 1 {
+    if !matches!(
+        (
+            v.snapshot_contract_version,
+            c.generation.output_contract_version
+        ),
+        (1, 1) | (2, 2)
+    ) {
         return Err(err(
             ComparisonErrorCode::UnsupportedSnapshot,
             "Unsupported snapshot/output contract",
@@ -125,6 +131,17 @@ pub(super) fn view(v: &ComparisonView, side: ComparisonSide) -> Result<(), Compa
     }
     let mut contributor_count = 0usize;
     for line in &v.lines {
+        if v.snapshot_contract_version == 1
+            && line
+                .contributors
+                .iter()
+                .any(|c| c.kind == DerivationKind::SilhouetteEdge)
+        {
+            return Err(err(
+                ComparisonErrorCode::UnsupportedSnapshot,
+                "Silhouette attribution requires snapshot/output contract 2",
+            ));
+        }
         let [a, b] = line.ends_metres;
         if !a.into_iter().chain(b).all(f64::is_finite)
             || !(b[0] - a[0]).hypot(b[1] - a[1]).is_finite()
