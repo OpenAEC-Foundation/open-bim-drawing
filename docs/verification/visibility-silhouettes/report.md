@@ -100,7 +100,9 @@ experiments were not silently treated as run. The later exact IFC recipe/source
 hash refinement passed its focused continuity tests. Strict workspace/all-target Clippy and formatting passed. The final visual
 export was generated from the same source, and the figures were inspected.
 Successful admitted/exit0/drained receipts and input/artifact hashes are retained
-alongside the source manifest.
+alongside the source manifest. Raw hashes attest execution bytes; Git blob IDs
+also identify equivalent sources across Windows newline normalization. Reviewed
+export bytes are preserved with a scoped Git attribute.
 No speedup, exclusive benchmark or universal model-size guarantee is claimed.
 
 ## Consumer handoff and retention

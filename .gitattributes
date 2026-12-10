@@ -12,3 +12,6 @@ docs/provenance/sources/* -text
 # These hashes attest original execution bytes, including freeze line endings.
 docs/verification/contour-support/evidence/*.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
 docs/verification/contour-support/evidence/consumer/*.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
+
+# Preserve the actual reviewed export bytes across Windows checkouts.
+docs/verification/visibility-silhouettes/evidence/review-final/* -text whitespace=trailing-space,space-before-tab,cr-at-eol
