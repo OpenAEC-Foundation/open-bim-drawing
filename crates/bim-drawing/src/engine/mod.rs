@@ -3,6 +3,8 @@ mod consolidate;
 mod contour_visibility_probe;
 mod cut;
 mod edges;
+#[cfg(test)]
+mod edges_current;
 pub(crate) mod legacy_ocs;
 pub(crate) mod source;
 mod visibility;

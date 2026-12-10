@@ -44,6 +44,7 @@ fn key(line: &ComparisonLine) -> StrokeKey {
                 DerivationKind::BoundaryEdge => 1,
                 DerivationKind::CreaseEdge => 2,
                 DerivationKind::LegacyFeatureEdge => 3,
+                DerivationKind::SilhouetteEdge => 4,
             },
         })
         .collect();

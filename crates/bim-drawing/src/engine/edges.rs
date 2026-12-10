@@ -3,7 +3,7 @@
 // Modified 2026-12-07 with opt-in object/declared-partition adjacency for V3.
 // LGPL-3.0-or-later; see docs/provenance/first-floor-plan-slice.md.
 use super::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 pub(crate) fn at([a, b]: [[f64; 3]; 2], t: f64) -> [f64; 3] {
     std::array::from_fn(|k| a[k] + t * (b[k] - a[k]))
 }
@@ -30,6 +30,8 @@ struct Edge {
     normal: [f64; 3],
     faces: usize,
     sharp: bool,
+    silhouette: bool,
+    collision: bool,
     first_direction: bool,
     ambiguous_winding: bool,
     batches: Vec<usize>,
@@ -45,6 +47,15 @@ pub(crate) fn feature_edges_with_scope(
     tables: &mut source::SourceTables,
     per_object: bool,
 ) -> Result<StageOutput, ProjectionFailure> {
+    feature_edges_policy(r, tables, per_object, false).map(|p| p.0)
+}
+pub(super) fn feature_edges_policy(
+    r: &ProjectionRequest<'_>,
+    tables: &mut source::SourceTables,
+    per_object: bool,
+    current: bool,
+) -> Result<(StageOutput, BTreeSet<usize>), ProjectionFailure> {
+    let mut incomplete = BTreeSet::new();
     let mut occurrences = BTreeMap::new();
     for i in 0..r.input.scene.batch_count() {
         let b = r.input.scene.batch(BatchHandle(i)).unwrap();
@@ -111,6 +122,11 @@ pub(crate) fn feature_edges_with_scope(
             ));
         }
         if len <= 1e-12 {
+            if current {
+                if let Some((object, _)) = scope {
+                    incomplete.insert(object);
+                }
+            }
             diagnostics.push(Diagnostic {
                 code: "derivation.degenerate_triangle".into(),
                 message: "Degenerate triangle excluded".into(),
@@ -130,12 +146,33 @@ pub(crate) fn feature_edges_with_scope(
                 normal: n,
                 faces: 0,
                 sharp: false,
+                silhouette: false,
+                collision: ka == kb,
                 first_direction: ka <= kb,
                 ambiguous_winding: false,
                 batches: vec![],
             });
             if e.faces > 0 && e.first_direction == (ka <= kb) {
                 e.ambiguous_winding = true;
+            }
+            if current && e.faces > 0 {
+                let other = if e.first_direction == (ka <= kb) {
+                    [a, b]
+                } else {
+                    [b, a]
+                };
+                e.collision |=
+                    (0..2).any(|i| (0..3).any(|k| (e.ends[i][k] - other[i][k]).abs() > 1e-10));
+                let facing = |v: f64| {
+                    if v > 1e-10 {
+                        1
+                    } else if v < -1e-10 {
+                        -1
+                    } else {
+                        0
+                    }
+                };
+                e.silhouette |= facing(e.normal[2]) != facing(n[2]);
             }
             e.faces += 1;
             e.sharp |= (0..3).map(|k| e.normal[k] * n[k]).sum::<f64>()
@@ -168,7 +205,14 @@ pub(crate) fn feature_edges_with_scope(
                 },
             });
         }
-        if e.faces != 1 && !e.sharp {
+        let reliable = e.faces <= 2 && !e.ambiguous_winding && !e.collision;
+        if current && !reliable {
+            if let Some((object, _)) = scope {
+                incomplete.insert(object);
+            }
+        }
+        let silhouette = current && reliable && e.faces == 2 && e.silhouette;
+        if e.faces != 1 && !e.sharp && !silhouette {
             continue;
         }
         let Some(ends) = clip(e.ends, r.input.view.depth_metres) else {
@@ -179,8 +223,10 @@ pub(crate) fn feature_edges_with_scope(
         }
         let kind = if e.faces == 1 {
             DerivationKind::BoundaryEdge
-        } else {
+        } else if e.sharp {
             DerivationKind::CreaseEdge
+        } else {
+            DerivationKind::SilhouetteEdge
         };
         let mut contributors: Vec<_> = e
             .batches
@@ -191,10 +237,26 @@ pub(crate) fn feature_edges_with_scope(
         contributors.dedup();
         segments.push(RawSegment { ends, contributors });
     }
-    Ok(StageOutput {
-        segments,
-        diagnostics,
-    })
+    for &object in &incomplete {
+        let o = &tables.objects[object];
+        diagnostics.push(Diagnostic {
+            code: "derivation.silhouette_incomplete".into(),
+            message: "Ambiguous mesh topology prevents complete silhouette classification".into(),
+            severity: Severity::Warning,
+            stage: DiagnosticStage::Derivation,
+            target: DiagnosticTarget::Object(ObjectKey {
+                source: tables.sources[o.source.0].identity.clone(),
+                identity: o.identity.clone(),
+            }),
+        });
+    }
+    Ok((
+        StageOutput {
+            segments,
+            diagnostics,
+        },
+        incomplete,
+    ))
 }
 
 #[cfg(test)]

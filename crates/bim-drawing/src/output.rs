@@ -121,6 +121,7 @@ pub enum DerivationKind {
     CutIntersection,
     BoundaryEdge,
     CreaseEdge,
+    SilhouetteEdge,
     /// Frozen OCS feature classification (boundary or crease was not retained).
     LegacyFeatureEdge,
 }
