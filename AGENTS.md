@@ -70,6 +70,37 @@ Keep task-owned evaluation consumer checkouts under `.worktrees/<task>-consumers
   the authorized build coordinator. Keep indefinite preview servers outside
   the slot. Apply the user's computer-wide build/storage instructions as well.
 
+# OCS cache reuse: check the selected feature graph first
+
+- Before a NEW heavy OCS component/integration compilation, compare its selected
+  dependency features with the intended desktop build and the relevant existing
+  cache. A matching source revision, compiler, profile or target directory alone
+  does not prove that a dependency's compiled unit is reusable.
+- Use lightweight metadata inspection, such as targeted `cargo tree -e features`
+  queries and the relevant completed fingerprints, before queueing. Do not start
+  a cold build to discover the graph. Inspect the cache layout actually used by
+  the current Cargo; old `target/debug/.fingerprint` entries can coexist with
+  newer `target/debug/build/<package>/<unit>/fingerprint` entries.
+- Known incident on 10 December 2026: selecting only `ocs_io` omitted
+  `smallvec/serde`, which the full app enables through `printpdf`. That changed
+  `spade` and forced a different `solidcore-kernel` unit, despite unchanged
+  Solidcore source, compiler and optimization flags. Preserve this distinction
+  when explaining cache misses; do not attribute them to source changes without
+  evidence.
+- For the IFC host/application milestone, prefer one necessary selection such as
+  `cargo test -p ocs_io -p OpenCADStudio --lib ifc_ --locked --timings` when it
+  exercises the required tests and retains the app's dependency-feature context.
+  Verify the actual filters and graph; this is not a universal fixed command.
+- Keep genuinely headless `ocs_ifc` tests standalone for fast earlier feedback.
+  Do not pull in the app merely to run them.
+- Do not hardcode extra production features, change profiles, clear caches,
+  create another target directory, or run an extra benchmark just to force a
+  cache match. Retain all required tests and normal runner/memory policies.
+  Already running or queued commands finish with their frozen inputs.
+- Record the chosen graph/build route and any expected heavy cache miss before
+  starting. Group the necessary heavy integration checks with app qualification
+  rather than accidentally compiling multiple feature variants.
+
 # Choosing local builds or CI artifacts
 
 - Choose the build route per change and required acceptance check. Neither local
