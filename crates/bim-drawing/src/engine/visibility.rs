@@ -6,7 +6,7 @@ pub(crate) struct VisibilityOutput {
     pub stage: StageOutput,
     pub evaluation: VisibilityEvaluation,
 }
-fn polygon_clip(poly: Vec<[f64; 3]>, z: f64, above: bool) -> Vec<[f64; 3]> {
+pub(super) fn polygon_clip(poly: Vec<[f64; 3]>, z: f64, above: bool) -> Vec<[f64; 3]> {
     let mut out = vec![];
     for i in 0..poly.len() {
         let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);

@@ -1,8 +1,13 @@
 //! Source-attributed projection of borrowed evaluated meshes.
+#[cfg(test)]
+extern crate self as bim_drawing;
 /// Bounded comparison of saved visible strokes, independent of CAD state.
 pub mod compare;
 pub mod input;
 pub mod output;
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod test_support;
 use output::*;
 mod engine;
 mod validate;

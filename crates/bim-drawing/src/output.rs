@@ -239,6 +239,23 @@ pub struct DepthRasterRecord {
 pub enum VisibilityEvaluation {
     NotNeeded,
     DepthRaster(DepthRasterRecord),
+    TriangleGrid(TriangleGridRecord),
+}
+
+/// Same-point triangle queries with a spatial index, not a stored depth raster.
+#[derive(Clone, Debug)]
+pub struct TriangleGridRecord {
+    pub origin_uv_metres: [f64; 2],
+    pub tile_dimensions: [usize; 2],
+    pub tile_metres: f64,
+    pub sample_pixel_metres: f64,
+    pub depth_bias_metres: f64,
+    pub edge_samples_per_pixel: f64,
+    pub transition_bisections: u8,
+    pub clipped_triangles: usize,
+    pub triangle_tile_references: usize,
+    pub point_queries: usize,
+    pub triangle_tests: usize,
 }
 
 #[derive(Clone, Debug)]

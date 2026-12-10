@@ -6,6 +6,8 @@ mod edges;
 pub(crate) mod legacy_ocs;
 pub(crate) mod source;
 mod visibility;
+#[cfg(test)]
+mod visibility_current;
 pub(crate) struct RawSegment {
     pub ends: [[f64; 3]; 2],
     pub contributors: Vec<AttributionIndex>,

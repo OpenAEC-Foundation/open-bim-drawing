@@ -1,0 +1,306 @@
+use super::*;
+use crate::{engine::RawSegment, input::Participation, test_support::FixtureScene};
+
+fn surface(slope: f64) -> FixtureScene {
+    let mut s = FixtureScene::empty();
+    s.view.depth_metres = 5.;
+    s.options.visibility.long_side_pixels = 16;
+    s.options.visibility.absolute_bias_metres = 1e-8;
+    s.options.visibility.pixel_bias = 0.;
+    s.add(
+        vec![
+            0.,
+            0.,
+            -1.,
+            1.,
+            0.,
+            -1. - slope,
+            1.,
+            1.,
+            -1. - slope,
+            0.,
+            1.,
+            -1.,
+        ],
+        vec![0, 1, 2, 0, 2, 3],
+        0,
+    );
+    s.batches[0].flags = Participation {
+        cut: false,
+        project: false,
+        occlude: true,
+    };
+    s
+}
+fn line(ends: [[f64; 3]; 2]) -> RawSegment {
+    RawSegment {
+        ends,
+        contributors: vec![crate::output::AttributionIndex(7)],
+    }
+}
+#[test]
+fn outer_boundary_hides_rear() {
+    let s = surface(0.);
+    let out = visible(
+        &s.request("outer"),
+        vec![line([[1., 0., 3.], [1., 1., 3.]])],
+    )
+    .unwrap();
+    assert!(
+        out.stage.segments.is_empty(),
+        "rear boundary leaks despite covering front surface"
+    );
+}
+#[test]
+fn sloped_surface_uses_query_depth() {
+    let s = surface(2.);
+    let out = visible(
+        &s.request("slope"),
+        vec![line([[0.56, 0.1, 2.12], [0.56, 0.9, 2.12]])],
+    )
+    .unwrap();
+    let length: f64 = out
+        .stage
+        .segments
+        .iter()
+        .map(|e| crate::engine::length(e.ends))
+        .sum();
+    assert!(
+        (length - 0.8).abs() < 1e-8,
+        "supporting edge must stay visible: {length}"
+    );
+}
+#[test]
+fn same_object_front_hides_rear() {
+    let s = surface(0.);
+    assert!(visible(
+        &s.request("self"),
+        vec![line([[0.5, 0.1, 3.], [0.5, 0.9, 3.]])]
+    )
+    .unwrap()
+    .stage
+    .segments
+    .is_empty());
+}
+#[test]
+fn supporting_surface_keeps_edge() {
+    let s = surface(0.);
+    let out = visible(
+        &s.request("support"),
+        vec![line([[1., 0., 1.], [1., 1., 1.]])],
+    )
+    .unwrap();
+    assert_eq!(out.stage.segments.len(), 1);
+    assert_eq!(out.stage.segments[0].contributors[0].0, 7);
+}
+
+#[test]
+fn broad_shadow_refines_both_transitions_without_losing_depth_or_contributors() {
+    let mut s = surface(0.);
+    s.options.visibility.long_side_pixels = 128;
+    for p in s.meshes[0].0.chunks_exact_mut(3) {
+        p[0] = 0.25 + p[0] * 0.5;
+    }
+    let out = visible(
+        &s.request("transition"),
+        vec![line([[0., 0.5, 2.], [1., 0.5, 4.]])],
+    )
+    .unwrap();
+    let VisibilityEvaluation::TriangleGrid(ref rec) = out.evaluation else {
+        panic!("wrong algorithm record")
+    };
+    assert_eq!(out.stage.segments.len(), 2);
+    assert!((out.stage.segments[0].ends[1][0] - 0.25).abs() <= rec.sample_pixel_metres / 256.);
+    assert!((out.stage.segments[1].ends[0][0] - 0.75).abs() <= rec.sample_pixel_metres / 256.);
+    for e in out.stage.segments {
+        assert_eq!(e.contributors[0].0, 7);
+        for p in e.ends {
+            assert!((p[2] - (2. + 2. * p[0])).abs() < 1e-12);
+        }
+    }
+}
+#[test]
+fn gap_is_not_dilated() {
+    let s = surface(0.);
+    let out = visible(
+        &s.request("gap"),
+        vec![line([[1.001, 0., 3.], [1.001, 1., 3.]])],
+    )
+    .unwrap();
+    assert_eq!(out.stage.segments.len(), 1);
+    assert!((length(out.stage.segments[0].ends) - 1.).abs() < 1e-12);
+}
+#[test]
+fn tile_corner_and_outer_max_are_covered_under_translation_and_reversal() {
+    for shift in [0., -13., 1e6] {
+        for reversed in [false, true] {
+            let mut s = surface(0.);
+            s.options.visibility.long_side_pixels = 64;
+            for p in s.meshes[0].0.chunks_exact_mut(3) {
+                p[0] += shift;
+                p[1] += shift;
+            }
+            if reversed {
+                for t in s.meshes[0].1.chunks_exact_mut(3) {
+                    t.swap(0, 2);
+                }
+            }
+            for x in [0., 0.25, 0.5, 0.75, 1.] {
+                let out = visible(
+                    &s.request("boundary"),
+                    vec![line([[shift + x, shift, 3.], [shift + x, shift + 1., 3.]])],
+                )
+                .unwrap();
+                assert!(
+                    out.stage.segments.is_empty(),
+                    "shift {shift}, x {x}, reversal {reversed}"
+                );
+            }
+        }
+    }
+}
+#[test]
+fn occluder_only_batches_and_f32_match_reordered_f64() {
+    for f32 in [false, true] {
+        for reverse in [false, true] {
+            let mut s = surface(0.);
+            if reverse {
+                s.meshes[0].1 = vec![0, 2, 3, 0, 1, 2];
+            }
+            if f32 {
+                s.f32_meshes = Some(
+                    s.meshes
+                        .iter()
+                        .map(|(p, i)| (p.iter().map(|x| *x as f32).collect(), i.clone()))
+                        .collect(),
+                );
+            }
+            assert!(visible(
+                &s.request("positions"),
+                vec![line([[1., 0., 3.], [1., 1., 3.]])]
+            )
+            .unwrap()
+            .stage
+            .segments
+            .is_empty());
+        }
+    }
+}
+#[test]
+fn out_of_band_and_edge_on_faces_do_not_occlude() {
+    for z in [1., -6.] {
+        let mut s = surface(0.);
+        for p in s.meshes[0].0.chunks_exact_mut(3) {
+            p[2] = z;
+        }
+        assert_eq!(
+            visible(
+                &s.request("outside"),
+                vec![line([[0.5, 0., 3.], [0.5, 1., 3.]])]
+            )
+            .unwrap()
+            .stage
+            .segments
+            .len(),
+            1
+        );
+    }
+    let mut s = surface(0.);
+    s.meshes[0] = (vec![0., 0., -1., 1., 0., -1., 0., 0., -2.], vec![0, 1, 2]);
+    s.batches[0].range = 0..1;
+    assert_eq!(
+        visible(
+            &s.request("edge-on"),
+            vec![line([[0., 0., 3.], [1., 0., 3.]])]
+        )
+        .unwrap()
+        .stage
+        .segments
+        .len(),
+        1
+    );
+}
+#[test]
+fn depth_band_clips_surfaces_without_inventing_caps() {
+    let mut s = surface(4.);
+    s.view.depth_metres = 2.;
+    let out = visible(
+        &s.request("slab"),
+        vec![line([[0.5, 0.1, 1.9], [0.5, 0.9, 1.9]])],
+    )
+    .unwrap();
+    assert_eq!(out.stage.segments.len(), 1);
+}
+#[test]
+fn each_private_budget_returns_failure_not_empty_success() {
+    let s = surface(0.);
+    for budget in 0..6 {
+        let mut limits = VisibilityLimits::default();
+        match budget {
+            0 => limits.cells = 0,
+            1 => limits.line_steps = 0,
+            2 => limits.triangles = 0,
+            3 => limits.references = 0,
+            4 => limits.queries = 0,
+            _ => limits.tests = 0,
+        }
+        let result = visible_with_limits(
+            &s.request("budget"),
+            vec![line([[0., 0.5, 3.], [1., 0.5, 3.]])],
+            limits,
+        );
+        let Err(failure) = result else {
+            panic!("budget {budget} returned a replacement")
+        };
+        assert_eq!(failure.result_id.value, "budget");
+        assert_eq!(failure.diagnostics[0].code, "projection.resource_limit");
+    }
+}
+#[test]
+fn uncertain_nonzero_area_is_a_numerical_failure() {
+    let mut s = surface(0.);
+    s.meshes[0] = (
+        vec![0., 0., -1., 1., 0., -1., 1., 1e-16, -1.],
+        vec![0, 1, 2],
+    );
+    s.batches[0].range = 0..1;
+    let Err(failure) = visible(&s.request("thin"), vec![line([[0., 0., 2.], [1., 0., 2.]])]) else {
+        panic!("uncertain area disappeared")
+    };
+    assert_eq!(failure.diagnostics[0].code, "visibility.numerical_failure");
+}
+#[test]
+fn subpixel_shadow_is_a_documented_sampling_limit() {
+    let mut s = surface(0.);
+    for p in s.meshes[0].0.chunks_exact_mut(3) {
+        p[0] = 0.51 + p[0] * 0.0001;
+    }
+    let out = visible(
+        &s.request("subpixel"),
+        vec![line([[0., 0.5, 3.], [1., 0.5, 3.]])],
+    )
+    .unwrap();
+    assert_eq!(
+        out.stage.segments.len(),
+        1,
+        "no general subpixel guarantee is claimed"
+    );
+}
+#[test]
+fn empty_candidates_need_no_index() {
+    let s = surface(0.);
+    let out = visible(&s.request("empty"), vec![]).unwrap();
+    assert!(matches!(out.evaluation, VisibilityEvaluation::NotNeeded));
+}
+
+#[test]
+fn overflowing_extent_returns_resource_failure() {
+    let s = surface(0.);
+    let Err(failure) = visible(
+        &s.request("overflow"),
+        vec![line([[-f64::MAX, 0., 1.], [f64::MAX, 0., 1.]])],
+    ) else {
+        panic!("overflow returned a replacement")
+    };
+    assert_eq!(failure.diagnostics[0].code, "projection.resource_limit");
+}

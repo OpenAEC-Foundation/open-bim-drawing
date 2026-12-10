@@ -1,8 +1,8 @@
 # Bounded visibility correction, followed by direct silhouettes
 
-Status: **proposal for review, 10 December 2026**. The user requested a design
-and implementation plan. Nothing in this document authorizes implementation or
-claims new production behavior. The order is #12, then #2, then one consumer
+Status: **implementation authorized, 10 December 2026**. The user approved
+execution of #12 followed by #2, with no unnecessary frozen V3 algorithm.
+This document describes intended behavior, not completed implementation. The order is #12, then #2, then one consumer
 integration after core qualification.
 
 ## Purpose and evidence
@@ -172,18 +172,20 @@ claim or fall back to another generation method.
 
 Add an explicit `ProjectionProfile::Current` entry point for the qualified
 current downward route. It selects object-scoped adjacency, A and B. Existing
-V1/V2/V3 routes and the `SharedV2` API default remain unchanged in this slice.
+V1/V2 routes and the `SharedV2` API default remain unchanged. Replace the
+production V3 route with Current; do not retain a separate frozen V3 generator.
 `Current` is an algorithm selector, not a persisted claim that its implementation
 will remain frozen. Results record the actual generation semantics.
 
 Develop A privately/test-only first; expose A+B together as
 `bim-drawing:downward-plan/4`. Do not publish an intermediate visibility-only
 generation. This is one new generation, not two algorithm migrations.
-Keeping V3 available in this slice does not commit the project to retaining
-every future algorithm. Existing frozen V1/V2 support and the consumer's accepted
-snapshots retain their existing purpose.
+Persisted V3 snapshots remain readable and comparable without regenerating the
+old algorithm. Remove the ObjectScopedV3 production selector when Current is
+exposed; baseline fixtures can retain historical outputs, not a second shipping
+implementation. Existing frozen V1/V2 support retains its separate purpose.
 
-The public input gains only that enum variant. `ProjectionScene`,
+The public input replaces ObjectScopedV3 with Current. `ProjectionScene`,
 `ProjectionOptions`, `PreparedIfc` and `PreparedPlan` require no new buffers,
 ownership model, preparation pass or mandatory support archive. Document how the
 existing `DepthRasterOptions` fields control sampling/bias in the current route.
@@ -241,7 +243,7 @@ not line counts or existing CAD handles as the geometric oracle.
 | #2 geometry | Horizontal 24-sided cylinder has full independent perimeter coverage; roof ridge remains; planar diagonals stay absent; ring hole remains |
 | Scope/support | Coincident objects in different sources; repeated batch delivery; adjacency groups; all incident declarations retained; ambiguous topology produces scoped partial status |
 | Cost/failure | Every resource guard, counter overflow and allocation failure yields no replacement; malformed metadata and unsupported versions are rejected |
-| Compatibility | Old profile outputs remain unchanged; 3->4 and 4->4 proven lines retain bindings; new/split/reclassified lines do not; partial output never replaces an accepted XREF |
+| Compatibility | Frozen V1/V2 outputs remain unchanged; stored V3 snapshots remain readable; 3->4 and 4->4 proven lines retain bindings; new/split/reclassified lines do not; partial output never replaces an accepted XREF |
 
 Retain the probe's 0.1 mm source/plan geometry tolerance for its authored fixtures.
 Visibility boundaries use fixed oracle bands of `3*pixel + max_sampling_step`,

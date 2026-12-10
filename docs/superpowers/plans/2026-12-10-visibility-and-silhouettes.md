@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans
 > to implement this plan task-by-task in the existing chat. Steps use checkbox
-> (`- [ ]`) syntax for tracking. Do not start implementation from this draft.
+> (`- [ ]`) syntax for tracking. Execution authorized 10 December 2026; implement sequentially.
 
 **Goal:** Correct the demonstrated visibility/depth defect in #12, then add
 source-attributed mesh silhouettes from #2, before one OCS integration.
@@ -17,8 +17,8 @@ No new production dependency.
 
 **Spec:** [Design and acceptance rules](../specs/2026-12-10-visibility-and-silhouettes-design.md).
 
-**Status:** Proposed 10 December 2026; no steps executed. The user requested the
-design/plan, not implementation. Execute sequentially after approval. Reuse an
+**Status:** Execution authorized 10 December 2026, #12 then #2. The user requires
+no unnecessary frozen V3 generator; stored V3 results remain comparable. Reuse an
 appropriate repository-local task worktree; preserve the unrelated dirty
 `2026-12-08-source-feature-reload.md` plan and unique `outputs/` files.
 
@@ -26,7 +26,8 @@ appropriate repository-local task worktree; preserve the unrelated dirty
 
 - Downward line projection only; preserve cuts, depth bands, source/occurrence
   scope, adjacency groups and all span contributors. No topology repair or caps.
-- Preserve V1/V2/V3 and the SharedV2 default in this slice. Publish A+B together
+- Preserve V1/V2 and the SharedV2 default. Replace the production V3 generator
+  with Current; retain V3 snapshot readers and historical fixture expectations. Publish A+B together
   as downward-plan/4 with output contract 2; no intermediate public generation.
 - Use `Current` as the current algorithm selector, not a forever-frozen version.
 - Sampling remains 1.5 intervals/pixel; depth bias keeps its existing formula.
@@ -96,7 +97,7 @@ application dependency or introduce a production serialization format.
   `TriangleGrid::record(&self) -> TriangleGridRecord`.
 - `VisibilityLimits` contains the exact five existing/new resource guards from
   the design plus the clipped-triangle guard; small test values are private.
-  Legacy `visibility::visible` and its result stay unchanged.
+  Frozen V1/V2 `visibility::visible` and its result stay unchanged.
 
 - [ ] Write `outer_boundary_hides_rear`, `sloped_surface_uses_query_depth`,
   `same_object_front_hides_rear`, `supporting_surface_keeps_edge`,
@@ -170,8 +171,10 @@ create `tests/current_projection.rs` and `tests/support/current_cases.rs`.
 and `validate_request_with_profile` accept the current downward route. Private
 `engine::project_current(r: &ProjectionRequest<'_>) -> ProjectionResult` composes
 existing cut, Task 2 candidates, Task 1 visibility and existing consolidation.
-Propagate incomplete object indices to final coverage without altering other
-profiles' `finish` behavior or stamps.
+Propagate incomplete object indices to final coverage without altering frozen V1/V2
+profiles' `finish` behavior or stamps. Remove the V3 production dispatcher and
+selector; move object-scoped tests to Current, retaining historical V3 snapshot
+fixtures for comparison rather than retaining a generator.
 
 - [ ] Write public-route tests requiring generation `downward-plan/4`, output
   contract 2, TriangleGrid metadata/counters, correct complete/partial coverage,
@@ -186,8 +189,8 @@ profiles' `finish` behavior or stamps.
   Resource/numerical errors still return no view. Test all contributors through
   visibility splitting and final consolidation, not just candidate creation.
 - [ ] Run the new test plus `ocs_legacy_profile`, `consumer_parity`,
-  `object_scoped_adjacency` and `request_validation`. Assert existing profiles,
-  stamps/default, API restrictions and independent baselines are unchanged.
+  `object_scoped_adjacency` and `request_validation`. Assert frozen V1/V2 profiles, stamps/default, API restrictions and independent
+  baselines are unchanged; Current reports /4 and V3 is snapshot input only.
   Commit `feat: expose the qualified current downward projection route`.
 
 ### Task 4: Qualify continuity across the new output contract
