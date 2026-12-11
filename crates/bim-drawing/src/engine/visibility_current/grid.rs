@@ -325,6 +325,14 @@ fn orientation(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<f64, ()> {
 // A triangle clipped by two parallel planes needs at most five vertices.
 // Fixed scratch capacity avoids per-face heap allocation, including rejected faces.
 fn clip_triangle(t: Triangle, depth: f64) -> Result<([[f64; 3]; 8], usize), ()> {
+    // Depth clipping can round an exactly edge-on face into a spurious sliver.
+    // Certify zero projected area before creating any new vertices.
+    if t.iter().any(|p| p[2] < 0. || p[2] > depth) {
+        let [a, b, c] = t.map(|p| [p[0], p[1]]);
+        if matches!(orientation(a, b, c), Ok(0.)) {
+            return Ok(([[0.; 3]; 8], 0));
+        }
+    }
     let mut points = [[0.; 3]; 8];
     points[..3].copy_from_slice(&t);
     let mut len = 3;
@@ -367,6 +375,26 @@ mod tests {
             None
         );
     }
+    #[test]
+    fn clipping_rotated_edge_on_faces_does_not_create_occlusion() {
+        let triangle = [[0., 0., -0.85], [0.014, -0.026, 1.2], [0., 0., -0.879]];
+        let uv = [0.014, -0.026];
+        let depth = 1.5;
+        let reflected = triangle.map(|[x, y, z]| [x, y, depth - z]);
+        for original in [triangle, reflected] {
+            assert_eq!(depth_at(original, uv), Ok(None));
+            let (clipped, used) = clip_triangle(original, depth).unwrap();
+            for k in 1..used.saturating_sub(1) {
+                let piece = [clipped[0], clipped[k], clipped[k + 1]];
+                assert_eq!(
+                    depth_at(piece, uv),
+                    Ok(None),
+                    "clipping created a false occluder from an edge-on face"
+                );
+            }
+        }
+    }
+
     #[test]
     fn review_rounded_zero_cannot_hide_a_nonzero_triangle() {
         let e = 2f64.powi(-52);
