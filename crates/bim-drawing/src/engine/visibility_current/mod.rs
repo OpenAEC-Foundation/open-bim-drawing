@@ -48,7 +48,6 @@ fn visible_with_limits(
     }
     let mut grid = TriangleGrid::build(r, &edges, limits)?;
     let pixel = grid.record().sample_pixel_metres;
-    let bias = grid.record().depth_bias_metres;
     let mut segments = Vec::new();
     let mut contributor_references = 0usize;
     for edge in edges {
@@ -63,9 +62,7 @@ fn visible_with_limits(
         let n = n as usize;
         let seen = |grid: &mut TriangleGrid, t: f64| -> Result<bool, ProjectionFailure> {
             let p = edges::at(edge.ends, t);
-            Ok(grid
-                .nearest_depth(r, [p[0], p[1]])?
-                .is_none_or(|z| p[2] <= z + bias))
+            Ok(!grid.is_hidden(r, p)?)
         };
         let mut was = seen(&mut grid, 0.)?;
         let mut start = 0.;

@@ -1,11 +1,99 @@
 use super::*;
 type Triangle = [[f64; 3]; 3];
+
+const DENSE_TILE_THRESHOLD: usize = 64;
+const LEAF_TRIANGLES: usize = 8;
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    min: [f64; 2],
+    max: [f64; 2],
+    near_depth: f64,
+}
+impl Bounds {
+    fn of(t: Triangle) -> Self {
+        Self {
+            min: std::array::from_fn(|k| t.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)),
+            max: std::array::from_fn(|k| t.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)),
+            near_depth: near_depth(t),
+        }
+    }
+
+    fn union(self, other: Self) -> Self {
+        Self {
+            min: std::array::from_fn(|k| self.min[k].min(other.min[k])),
+            max: std::array::from_fn(|k| self.max[k].max(other.max[k])),
+            near_depth: self.near_depth.min(other.near_depth),
+        }
+    }
+
+    fn contains(self, point: [f64; 2]) -> bool {
+        (0..2).all(|k| self.min[k] <= point[k] && point[k] <= self.max[k])
+    }
+
+    fn center(self, axis: usize) -> f64 {
+        0.5 * self.min[axis] + 0.5 * self.max[axis]
+    }
+}
+
+enum TileNodeKind {
+    Branch([usize; 2]),
+    Leaf(std::ops::Range<usize>),
+}
+
+struct TileNode {
+    bounds: Bounds,
+    kind: TileNodeKind,
+}
+
+// Partition the existing tile IDs in place. Median splits keep depth logarithmic
+// even for overlapping or coincident triangles and do not duplicate references.
+fn build_tile_tree(
+    r: &ProjectionRequest<'_>,
+    ids: &mut [u32],
+    start: usize,
+    bounds: &[Bounds],
+    nodes: &mut Vec<TileNode>,
+) -> Result<usize, ProjectionFailure> {
+    let enclosing = ids
+        .iter()
+        .map(|&id| bounds[id as usize])
+        .reduce(Bounds::union)
+        .unwrap();
+    let kind = if ids.len() <= LEAF_TRIANGLES {
+        TileNodeKind::Leaf(start..start + ids.len())
+    } else {
+        let extent = std::array::from_fn::<_, 2, _>(|k| enclosing.max[k] - enclosing.min[k]);
+        let axis = usize::from(extent[1] > extent[0]);
+        let mid = ids.len() / 2;
+        ids.select_nth_unstable_by(mid, |a, b| {
+            bounds[*a as usize]
+                .center(axis)
+                .total_cmp(&bounds[*b as usize].center(axis))
+        });
+        let (left, right) = ids.split_at_mut(mid);
+        TileNodeKind::Branch([
+            build_tile_tree(r, left, start, bounds, nodes)?,
+            build_tile_tree(r, right, start + mid, bounds, nodes)?,
+        ])
+    };
+    nodes.try_reserve(1).map_err(|_| resource(r))?;
+    let node = nodes.len();
+    nodes.push(TileNode {
+        bounds: enclosing,
+        kind,
+    });
+    Ok(node)
+}
 pub(super) struct TriangleGrid {
     triangles: Vec<Triangle>,
     offsets: Vec<usize>,
     ids: Vec<u32>,
     record: TriangleGridRecord,
     limits: VisibilityLimits,
+    tile_roots: Vec<Option<usize>>,
+    nodes: Vec<TileNode>,
+    work_checks: usize,
 }
 fn resource(r: &ProjectionRequest<'_>) -> ProjectionFailure {
     failure(
@@ -95,8 +183,21 @@ impl TriangleGrid {
         if !tile.is_finite() || !bias.is_finite() {
             return Err(resource(r));
         }
+        let mut bounds = Vec::new();
+        bounds
+            .try_reserve_exact(triangles.len())
+            .map_err(|_| resource(r))?;
+        bounds.extend(triangles.iter().copied().map(Bounds::of));
+        let mut tile_roots = Vec::new();
+        tile_roots
+            .try_reserve_exact(count)
+            .map_err(|_| resource(r))?;
+        tile_roots.resize(count, None);
         let mut grid = Self {
             triangles,
+            tile_roots,
+            nodes: Vec::new(),
+            work_checks: 0,
             offsets: zeros(r, count.checked_add(1).ok_or_else(|| resource(r))?)?,
             ids: vec![],
             limits,
@@ -115,8 +216,8 @@ impl TriangleGrid {
             },
         };
         let mut references = 0usize;
-        for i in 0..grid.triangles.len() {
-            let (a, b) = grid.tile_bounds(grid.triangles[i]);
+        for &bounds in &bounds {
+            let (a, b) = grid.tile_bounds(bounds);
             for y in a[1]..=b[1] {
                 for x in a[0]..=b[0] {
                     references = references
@@ -141,15 +242,28 @@ impl TriangleGrid {
         grid.ids.resize(total, 0);
         let mut cursor = zeros(r, count)?;
         cursor.copy_from_slice(&grid.offsets[..count]);
-        for i in 0..grid.triangles.len() {
+        for (i, &bounds) in bounds.iter().enumerate() {
             let id = u32::try_from(i).map_err(|_| resource(r))?;
-            let (a, b) = grid.tile_bounds(grid.triangles[i]);
+            let (a, b) = grid.tile_bounds(bounds);
             for y in a[1]..=b[1] {
                 for x in a[0]..=b[0] {
                     let cell = y * td[0] + x;
                     grid.ids[cursor[cell]] = id;
                     cursor[cell] += 1;
                 }
+            }
+        }
+        for (root, range) in grid.tile_roots.iter_mut().zip(grid.offsets.windows(2)) {
+            let start = range[0];
+            let end = range[1];
+            if end - start > DENSE_TILE_THRESHOLD {
+                *root = Some(build_tile_tree(
+                    r,
+                    &mut grid.ids[start..end],
+                    start,
+                    &bounds,
+                    &mut grid.nodes,
+                )?);
             }
         }
         grid.record.clipped_triangles = grid.triangles.len();
@@ -164,49 +278,117 @@ impl TriangleGrid {
                 .min(self.record.tile_dimensions[k] - 1)
         })
     }
-    fn tile_bounds(&self, t: Triangle) -> ([usize; 2], [usize; 2]) {
-        let lo = std::array::from_fn(|k| t.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min));
-        let hi = std::array::from_fn(|k| t.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max));
-        (self.tile(lo), self.tile(hi))
+    fn tile_bounds(&self, bounds: Bounds) -> ([usize; 2], [usize; 2]) {
+        (self.tile(bounds.min), self.tile(bounds.max))
     }
-    pub(super) fn nearest_depth(
+    pub(super) fn is_hidden(
         &mut self,
         r: &ProjectionRequest<'_>,
-        uv: [f64; 2],
-    ) -> Result<Option<f64>, ProjectionFailure> {
+        point: [f64; 3],
+    ) -> Result<bool, ProjectionFailure> {
         self.record.point_queries = self
             .record
             .point_queries
             .checked_add(1)
             .filter(|n| *n <= self.limits.queries)
             .ok_or_else(|| resource(r))?;
-        let p = self.tile(uv);
+        let p = self.tile([point[0], point[1]]);
         let cell = p[1] * self.record.tile_dimensions[0] + p[0];
-        let mut nearest: Option<f64> = None;
-        for i in self.offsets[cell]..self.offsets[cell + 1] {
-            self.record.triangle_tests = self
-                .record
-                .triangle_tests
-                .checked_add(1)
-                .filter(|n| *n <= self.limits.tests)
-                .ok_or_else(|| resource(r))?;
-            if let Some(depth) =
-                depth_at(self.triangles[self.ids[i] as usize], uv).map_err(|_| {
-                    failure(
-                        r,
-                        "visibility.numerical_failure",
-                        "Uncertain projected triangle depth",
-                    )
-                })?
-            {
-                nearest = Some(nearest.map_or(depth, |d| d.min(depth)));
+        let mut uncertain = false;
+        let hidden = if let Some(node) = self.tile_roots[cell] {
+            self.node_hides(r, point, node, &mut uncertain)?
+        } else {
+            self.triangles_hide(
+                r,
+                point,
+                self.offsets[cell]..self.offsets[cell + 1],
+                &mut uncertain,
+            )?
+        };
+        // One proven foreground surface is sufficient. If the only possible
+        // occluder could not be evaluated, keep the fail-closed behavior.
+        if !hidden && uncertain {
+            return Err(failure(
+                r,
+                "visibility.numerical_failure",
+                "Uncertain projected triangle depth",
+            ));
+        }
+        Ok(hidden)
+    }
+
+    fn charge_check(&mut self, r: &ProjectionRequest<'_>) -> Result<(), ProjectionFailure> {
+        self.work_checks = self
+            .work_checks
+            .checked_add(1)
+            .filter(|n| *n <= self.limits.tests)
+            .ok_or_else(|| resource(r))?;
+        Ok(())
+    }
+
+    fn node_hides(
+        &mut self,
+        r: &ProjectionRequest<'_>,
+        point: [f64; 3],
+        node: usize,
+        uncertain: &mut bool,
+    ) -> Result<bool, ProjectionFailure> {
+        // Both index traversal and triangle tests consume the same work budget.
+        self.charge_check(r)?;
+        let node = &self.nodes[node];
+        if point[2] <= node.bounds.near_depth + self.record.depth_bias_metres
+            || !node.bounds.contains([point[0], point[1]])
+        {
+            return Ok(false);
+        }
+        match node.kind {
+            TileNodeKind::Branch([left, right]) => {
+                let (near, far) =
+                    if self.nodes[left].bounds.near_depth <= self.nodes[right].bounds.near_depth {
+                        (left, right)
+                    } else {
+                        (right, left)
+                    };
+                Ok(self.node_hides(r, point, near, uncertain)?
+                    || self.node_hides(r, point, far, uncertain)?)
+            }
+            TileNodeKind::Leaf(ref range) => {
+                self.triangles_hide(r, point, range.clone(), uncertain)
             }
         }
-        Ok(nearest)
     }
+
+    fn triangles_hide(
+        &mut self,
+        r: &ProjectionRequest<'_>,
+        point: [f64; 3],
+        ids: std::ops::Range<usize>,
+        uncertain: &mut bool,
+    ) -> Result<bool, ProjectionFailure> {
+        let bias = self.record.depth_bias_metres;
+        for i in ids {
+            self.charge_check(r)?;
+            let triangle = self.triangles[self.ids[i] as usize];
+            if point[2] <= near_depth(triangle) + bias {
+                continue;
+            }
+            self.record.triangle_tests += 1;
+            match depth_at(triangle, [point[0], point[1]]) {
+                Ok(Some(depth)) if point[2] > depth + bias => return Ok(true),
+                Err(()) => *uncertain = true,
+                _ => {}
+            }
+        }
+        Ok(false)
+    }
+
     pub(super) fn record(&self) -> TriangleGridRecord {
         self.record.clone()
     }
+}
+
+fn near_depth(t: Triangle) -> f64 {
+    t.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min)
 }
 
 // Certified orientation supplies containment and same-point barycentric depth.
@@ -243,7 +425,10 @@ fn depth_at(t: Triangle, p: [f64; 2]) -> Result<Option<f64>, ()> {
     let weights = numerators.map(|v| v / area);
     let depth = weights[0] * t[0][2] + weights[1] * t[1][2] + weights[2] * t[2][2];
     if depth.is_finite() {
-        Ok(Some(depth))
+        // The point is inside the triangle: affine depth cannot fall outside
+        // the vertex range. Remove round-off before using it as an occluder.
+        let far = t.iter().map(|v| v[2]).fold(f64::NEG_INFINITY, f64::max);
+        Ok(Some(depth.clamp(near_depth(t), far)))
     } else {
         Err(())
     }

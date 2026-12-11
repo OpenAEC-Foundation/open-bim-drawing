@@ -320,3 +320,78 @@ fn overflowing_extent_returns_resource_failure() {
     };
     assert_eq!(failure.diagnostics[0].code, "projection.resource_limit");
 }
+
+#[test]
+fn dense_tile_skips_triangles_outside_the_query_within_budget() {
+    let mut scene = surface(0.);
+    for p in scene.meshes[0].0.as_chunks_mut::<3>().0 {
+        p[0] = 0.25 + 0.5 * p[0];
+    }
+    for i in 0..192 {
+        let x = 0.02 + 0.025 * (i % 16) as f64;
+        let y = 0.02 + 0.012 * (i / 16) as f64;
+        scene.add(
+            vec![x, y, -0.5, x + 0.01, y, -0.5, x, y + 0.006, -0.5],
+            vec![0, 1, 2],
+            0,
+        );
+        scene.batches.last_mut().unwrap().flags = Participation {
+            cut: false,
+            project: false,
+            occlude: true,
+        };
+    }
+    let output = visible_with_limits(
+        &scene.request("dense tile"),
+        vec![line([[0., 0.5, 2.], [1., 0.5, 2.]])],
+        VisibilityLimits {
+            tests: 512,
+            ..VisibilityLimits::default()
+        },
+    )
+    .expect("triangles elsewhere in the tile must not exhaust the visibility budget");
+    let VisibilityEvaluation::TriangleGrid(record) = output.evaluation else {
+        panic!("wrong algorithm record")
+    };
+    assert_eq!(output.stage.segments.len(), 2);
+    assert!(
+        (output.stage.segments[0].ends[1][0] - 0.25).abs() <= record.sample_pixel_metres / 256.
+    );
+    assert!(
+        (output.stage.segments[1].ends[0][0] - 0.75).abs() <= record.sample_pixel_metres / 256.
+    );
+}
+
+#[test]
+fn dense_tile_can_ignore_deeper_faces_and_stop_at_a_proven_occluder() {
+    let mut scene = surface(0.);
+    for _ in 0..192 {
+        scene.add(
+            vec![0., 0., -3., 1., 0., -3., 1., 1., -3., 0., 1., -3.],
+            vec![0, 1, 2, 0, 2, 3],
+            0,
+        );
+        scene.batches.last_mut().unwrap().flags = Participation {
+            cut: false,
+            project: false,
+            occlude: true,
+        };
+    }
+    let output = visible_with_limits(
+        &scene.request("dense stacked faces"),
+        vec![
+            line([[0., 0.25, 1.], [1., 0.25, 1.]]),
+            line([[0., 0.5, 2.], [1., 0.5, 2.]]),
+        ],
+        VisibilityLimits {
+            tests: 512,
+            ..VisibilityLimits::default()
+        },
+    )
+    .expect("deeper faces must not exhaust the visibility budget");
+    assert_eq!(output.stage.segments.len(), 1);
+    assert_eq!(
+        output.stage.segments[0].ends,
+        [[0., 0.25, 1.], [1., 0.25, 1.]]
+    );
+}
