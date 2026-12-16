@@ -3,6 +3,14 @@
 **Open BIM Drawing generates 2D CAD drawings from IFC models.** The library
 currently supports floor plans viewed from above.
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=p3Qmz3xxpWk">
+    <img src="https://i.ytimg.com/vi/p3Qmz3xxpWk/maxresdefault.jpg" width="640" alt="A 3D IFC house model beside its 2D CAD floor plan in Open CAD Studio">
+  </a>
+  <br>
+  <a href="https://www.youtube.com/watch?v=p3Qmz3xxpWk">Watch the IFC to CAD demo by SPB Production on YouTube</a>
+</p>
+
 Choose a storey, a cut height and a viewing depth. The plan distinguishes
 **cut lines**, such as the outline of a wall at the cut height, from
 **visible lines** below the cut, such as the edge of a table. Each line records which
@@ -10,7 +18,7 @@ model objects contributed to it, even where several objects share an edge.
 
 [Open CAD Studio](https://github.com/HakanSeven12/OpenCADStudio) uses this
 library to generate plans in two ways. The links below jump to each workflow
-in a video demonstration.
+in the video.
 
 | Goal | Use |
 | --- | --- |
