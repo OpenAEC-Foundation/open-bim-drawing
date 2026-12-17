@@ -1,6 +1,14 @@
 use crate::*;
 
 #[test]
+fn source_revision_can_be_checked_before_geometry_is_loaded() {
+    assert_eq!(
+        ifc_source_revision(b"abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+}
+
+#[test]
 fn comparison_quality_localizes_only_complete_failure_coverage() {
     use ifc_lite_geometry::{GeometryDiagnostics, WorstHost};
     let host = |id| WorstHost {

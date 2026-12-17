@@ -6,7 +6,7 @@ change projection or promise general physical edge identity.
 
 A `FeatureEvidenceSet` is bound to a comparison result and producer revision.
 Each record identifies the full source/object occurrence, world bounds, source
-placement orientation, complete normalized triangle digest and a verified class.
+placement orientation, a complete normalized geometry digest and a verified class.
 It is optional. Old snapshots without evidence can only use unchanged strokes.
 Dense indices, digest values and box face locations are not persistent CAD IDs.
 
@@ -45,14 +45,22 @@ bins, changed tessellation, changed depth and visibility splits can cause safe
 refusals. Broader motion/deformation and source-feature policies need separate
 qualification.
 
-The initial IFC producer certifies the effective frame only for one rectangular
-extrusion: the strict product placement chain, the solid Position, the positive
-local-Z extrusion direction and the profile Position. Explicit 90/180 degree
-representation rotations therefore cannot masquerade as box extension, and a
-frame repaired from parallel directions is not proof. Multi-item, mapped and
-other unsupported representation frames still project normally, but currently
-supply no optional source-feature evidence. This narrows automatic following;
-it does not change the generic core interface or frozen projection algorithms.
+The IFC producer accepts single rectangular extrusions, identity-mapped
+faceted BRep bodies, and bodies made of multiple valid rectangular extrusions.
+The latter can be direct or reached through one identity mapping. A compound
+body's digest combines its evaluated triangles with the sorted complete local
+records of its components. Each record includes the solid and profile
+positions and orientations, extrusion direction, and dimensions. Reordering
+the items or renumbering STEP records preserves the proof. Moving or rotating a
+component invalidates it, including a symmetric rotation that leaves the triangle
+mesh or exterior bounds identical. The shape proof supports a translation of the
+whole body. Its class remains an evaluated mesh.
+
+The new digest domain covers bodies that previously supplied no evidence. The
+existing digest for other bodies and the evidence and projection contracts
+remain compatible with saved records. Compound bodies need usable preparation
+coverage, unambiguous records, and a valid product placement. Unsupported or
+invalid representations still project without the optional motion proof.
 
 Snapshots retain actual preparation and completion state. The new comparison
 can report all lines unmatched for usable uncertain output; it never relabels

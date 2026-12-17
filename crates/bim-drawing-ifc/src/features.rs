@@ -61,7 +61,19 @@ impl PreparedIfc {
             .iter()
             .enumerate()
             .map(|(i, meshes)| {
-                let orientation = self.orientations[i]?;
+                let source = self.source_geometry[i]?;
+                if (source.assembly_digest.is_some()
+                    || source.faceted.is_some()
+                    || source.swept.is_some())
+                    && (self.geometry_quality.unlocalized
+                        || self
+                            .geometry_quality
+                            .affected_step_ids
+                            .contains(&self.objects[i].step_id))
+                {
+                    return None;
+                }
+                let orientation = source.orientation;
                 for r in 0..3 {
                     for c in 0..3 {
                         let dot: f64 = (0..3).map(|k| orientation[r][k] * orientation[c][k]).sum();
@@ -76,8 +88,36 @@ impl PreparedIfc {
                 if !(0..3).all(|a| max[a] - min[a] > 2e-6) {
                     return None;
                 }
+                let evaluated_bounds = [
+                    std::array::from_fn(|a| min[a] + self.anchor[a]),
+                    std::array::from_fn(|a| max[a] + self.anchor[a]),
+                ];
+                if let Some(faceted) = source.faceted {
+                    // The authored shape is exact, audited and independent of
+                    // external feature relationships. Its digest survives the
+                    // f32 world-coordinate rounding in the evaluated mesh.
+                    let triangle_count = meshes.iter().map(|m| m.indices.len() / 3).sum::<usize>();
+                    if triangle_count == 0 {
+                        return None;
+                    }
+                    let mut hash = Sha256::new();
+                    hash.update(b"bim-drawing-ifc/evaluated-direct-faceted-body/1\0");
+                    hash.update(faceted.digest);
+                    hash.update((triangle_count as u64).to_le_bytes());
+                    return Some(GeometryFeature {
+                        bounds: if matches_evaluated_bounds(faceted.bounds_metres, evaluated_bounds)
+                        {
+                            faceted.bounds_metres
+                        } else {
+                            evaluated_bounds
+                        },
+                        orientation,
+                        digest: hash.finalize().into(),
+                        class: GeometryFeatureClass::EvaluatedMesh,
+                    });
+                }
                 let mut triangles = Vec::new();
-                let mut box_geometry = Some(Vec::new());
+                let mut box_geometry = source.assembly_digest.is_none().then(Vec::new);
                 for mesh in meshes {
                     for indices in mesh.indices.as_chunks::<3>().0 {
                         let mut triangle = [[0i64; 3]; 3];
@@ -128,8 +168,28 @@ impl PreparedIfc {
                     .map_or(GeometryFeatureClass::EvaluatedMesh, |outward| {
                         GeometryFeatureClass::CompleteAxisAlignedBox { outward }
                     });
+                if let Some(swept) = source.swept {
+                    // This is a cross-check on the source frame, not a way to
+                    // infer motion from similar bounds or evaluated triangles.
+                    if !matches_evaluated_bounds(swept.bounds_metres, evaluated_bounds) {
+                        return None;
+                    }
+                    return Some(GeometryFeature {
+                        bounds: swept.bounds_metres,
+                        orientation,
+                        digest: swept.digest,
+                        class,
+                    });
+                }
                 let mut hash = Sha256::new();
-                hash.update(b"bim-drawing-ifc/evaluated-triangles-micrometre/1\0");
+                if let Some(local_digest) = source.assembly_digest {
+                    // A distinct domain is used only for newly supported bodies.
+                    // All existing single-body evidence remains byte-compatible.
+                    hash.update(b"bim-drawing-ifc/evaluated-rectangular-assembly/1\0");
+                    hash.update(local_digest);
+                } else {
+                    hash.update(b"bim-drawing-ifc/evaluated-triangles-micrometre/1\0");
+                }
                 hash.update((triangles.len() as u64).to_le_bytes());
                 for triangle in &triangles {
                     for point in triangle {
@@ -139,10 +199,7 @@ impl PreparedIfc {
                     }
                 }
                 Some(GeometryFeature {
-                    bounds: [
-                        std::array::from_fn(|a| min[a] + self.anchor[a]),
-                        std::array::from_fn(|a| max[a] + self.anchor[a]),
-                    ],
+                    bounds: evaluated_bounds,
                     orientation,
                     digest: hash.finalize().into(),
                     class,
@@ -150,6 +207,15 @@ impl PreparedIfc {
             })
             .collect()
     }
+}
+
+fn matches_evaluated_bounds(source: [[f64; 3]; 2], evaluated: [[f64; 3]; 2]) -> bool {
+    const MAX_SOURCE_BOUND_ERROR_METRES: f64 = 0.00005;
+    source
+        .iter()
+        .flatten()
+        .zip(evaluated.iter().flatten())
+        .all(|(source, evaluated)| (source - evaluated).abs() <= MAX_SOURCE_BOUND_ERROR_METRES)
 }
 
 // Deliberately bounded proof: 8 welded corners, 12 distinct triangles, every

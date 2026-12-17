@@ -21,7 +21,8 @@ pub struct ObjectFeatureEvidence {
     /// Source placement rotation, independent of tessellation and world offset.
     pub source_orientation: [[f64; 3]; 3],
     /// Producer-defined digest of the complete translation-normalized 3D mesh.
-    /// Matching producers must hash the same canonical geometry, including winding.
+    /// Matching producers use the same canonical geometry, including winding.
+    /// The digest can include proof of the local arrangement of a compound body.
     pub normalized_shape_digest: [u8; 32],
     pub class: GeometryFeatureClass,
 }
@@ -132,7 +133,7 @@ pub fn validate_feature_evidence(
 }
 
 #[derive(Clone, Copy)]
-enum Transform<'a> {
+pub(super) enum Transform<'a> {
     Unchanged,
     Refuse,
     Translation([f64; 2]),
@@ -143,7 +144,10 @@ fn near(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-6
 }
 
-fn transformation<'a>(a: &'a ObjectFeatureEvidence, b: &'a ObjectFeatureEvidence) -> Transform<'a> {
+pub(super) fn transformation<'a>(
+    a: &'a ObjectFeatureEvidence,
+    b: &'a ObjectFeatureEvidence,
+) -> Transform<'a> {
     if a.source_orientation != b.source_orientation
         || !(0..2).all(|end| near(a.bounds_metres[end][2], b.bounds_metres[end][2]))
     {

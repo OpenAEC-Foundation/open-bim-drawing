@@ -22,14 +22,31 @@ struct ContributorKey {
     kind: u8,
 }
 #[derive(PartialEq, Eq, Hash)]
-struct StrokeKey {
+pub(super) struct StrokeKey {
     role: u8,
     contributors: Vec<ContributorKey>,
 }
 
-fn key(line: &ComparisonLine) -> StrokeKey {
-    let mut contributors: Vec<_> = line
-        .contributors
+pub(super) fn key(line: &ComparisonLine) -> StrokeKey {
+    stroke_key(line.role, &line.contributors)
+}
+
+/// The same unique source occurrence, part and material, as a cut intersection.
+pub(super) fn equivalent_cut_key(line: &ComparisonLine) -> Option<StrokeKey> {
+    let [source] = line.contributors.as_slice() else {
+        return None;
+    };
+    let mut source = source.clone();
+    source.kind = DerivationKind::CutIntersection;
+    Some(stroke_key(ProjectionRole::Cut, &[source]))
+}
+
+pub(super) fn cut_contributor_key(source: &ComparisonContributor) -> StrokeKey {
+    stroke_key(ProjectionRole::Cut, std::slice::from_ref(source))
+}
+
+fn stroke_key(role: ProjectionRole, contributors: &[ComparisonContributor]) -> StrokeKey {
+    let mut contributors: Vec<_> = contributors
         .iter()
         .map(|c| ContributorKey {
             source: id(&c.object.source),
@@ -51,7 +68,7 @@ fn key(line: &ComparisonLine) -> StrokeKey {
     contributors.sort_unstable();
     contributors.dedup();
     StrokeKey {
-        role: match line.role {
+        role: match role {
             ProjectionRole::Cut => 0,
             ProjectionRole::Projected => 1,
         },
@@ -62,7 +79,7 @@ fn key(line: &ComparisonLine) -> StrokeKey {
 fn local(i: &Identity) -> bool {
     matches!(i, Identity::SnapshotLocal(_))
 }
-fn eligibility(v: &ComparisonView, tolerance: f64) -> Vec<Option<IneligibilityReason>> {
+pub(super) fn eligibility(v: &ComparisonView, tolerance: f64) -> Vec<Option<IneligibilityReason>> {
     let objects: HashMap<_, _> = v.objects.iter().map(|o| (&o.key, o)).collect();
     v.lines
         .iter()
