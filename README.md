@@ -1,229 +1,133 @@
 # Open BIM Drawing
 
-**An open, shared library for generating 2D drawings from BIM models.**
+**Open BIM Drawing generates 2D CAD drawings from IFC models.** The library
+currently supports floor plans viewed from above.
 
-Open BIM Drawing is a headless Rust library under development for model-derived drawings,
-intended to be developed within the [OpenAEC Foundation](https://github.com/OpenAEC-Foundation)
-ecosystem and shared by [Open BIM Suite](https://github.com/OpenAEC-Foundation/open-bim-suite)
-and [Open CAD Studio](https://github.com/HakanSeven12/OpenCADStudio). It should
-also be useful to other BIM, CAD, and publishing tools.
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=p3Qmz3xxpWk">
+    <img src="https://i.ytimg.com/vi/p3Qmz3xxpWk/maxresdefault.jpg" width="640" alt="A 3D IFC house model beside its 2D CAD floor plan in Open CAD Studio">
+  </a>
+  <br>
+  <a href="https://www.youtube.com/watch?v=p3Qmz3xxpWk">Watch the IFC to CAD demo by SPB Production on YouTube</a>
+</p>
 
-> **Status:** the first floor-plan core is implemented and undergoing verification.
-> Frozen comparisons with the original consumers remain a completion gate.
-> Production consumer integrations are subsequent work.
+Choose a storey, a cut height and a viewing depth. The plan distinguishes
+**cut lines**, such as the outline of a wall at the cut height, from
+**visible lines** below the cut, such as the edge of a table. Each line records which
+model objects contributed to it, even where several objects share an edge.
 
-The optional `bim-drawing-ifc` crate loads STEP IFC through IFClite 30 once and
-owns reusable geometry. A prepared plan borrows that geometry and selects whole
-objects intersecting the cut/depth range. Storeys resolve the cut height;
-containment does not exclude crossing-storey objects. Initial tessellation still
-processes the complete file.
+[Open CAD Studio](https://github.com/HakanSeven12/OpenCADStudio) uses this
+library to generate plans in two ways. The links below jump to each workflow
+in the video.
 
-```text
-cargo run -p bim-drawing-ifc --locked --example prepare_ifc -- model.ifc source-key 1.2 3.0
-```
-
-Arguments: filename, caller-owned source key, absolute cut elevation in metres,
-viewing depth in metres. The example compares full and filtered projection from
-one load. Use your local build coordinator where required. The core remains
-independently testable with `cargo test -p bim-drawing --locked`; daily core
-changes need no application build. See [IFC verification](docs/verification/ifc-preparation.md).
-
-New projections use `ProjectionProfile::SharedV2`. The explicitly versioned
-`OcsLegacyV1` profile preserves the original OCS projection semantics for existing
-IFC XREFs through the same scene/result interfaces. Unsupported legacy requests
-fail rather than silently changing the drawing. See the
-[OCS compatibility boundary](docs/ocs-legacy-profile.md).
-
-## Motivation
-
-Open BIM Suite already generates floor plans, sections, and elevations from
-model geometry. Open CAD Studio's IFC2PLAN command and IFC XREF workflow use
-an adaptation of that projection code. Maintaining independent implementations
-makes it harder to share geometry improvements and regression tests.
-
-The aim is one reusable generator with application-independent output, including
-the BIM provenance needed to identify, inspect, and later update derived
-drawing geometry. This is not a new CAD editor or a new file format.
-
-## Proposed architecture
-
-```mermaid
-flowchart TD
-    I["STEP IFC file"] --> IA["IFClite adapter"]
-    X["IFCX file"] --> XA["IFCX adapter (proposed)"]
-    A["Application runtime BIM model"] --> N["Source-identified projection input"]
-    IA --> N
-    XA --> N
-    N --> K["Shared projection core"]
-    K --> R["Projected view with provenance"]
-    R --> P["Application preview / rendering"]
-    R --> C["IFCCAD adapter"]
-    C --> D["IfccadDocument"]
-```
-
-### Proposed Rust crates
-
-| Crate | Responsibility |
+| Goal | Use |
 | --- | --- |
-| `bim-drawing` | Model-independent projection core: cutting, visibility, occlusion, source-aware 2D geometry. |
-| `bim-drawing-ifc` | Adapt STEP IFC models read through IFClite to the core's input. |
-| `bim-drawing-ifcx` | Future adapter for IFCX files, preferably reusing `ifcx-rs` and shared composition/geometry extraction. |
-| `bim-drawing-ifccad` | Materialize projection results as native IFCCAD drawing content. |
+| Edit the generated lines directly in CAD | [IFC2PLAN](https://www.youtube.com/watch?v=p3Qmz3xxpWk&t=49s) to create ordinary CAD entities in your drawing. |
+| Draw against a model that will change | [IFC external reference (XREF)](https://www.youtube.com/watch?v=p3Qmz3xxpWk&t=340s) to reload the plan when you receive a new IFC revision and keep your own drafting separate. |
 
-Crate names and interfaces are provisional.
+Open BIM Drawing calculates the linework. The CAD application turns it into
+drawing entities, assigns layers, manages dimensions and saves files such as
+DWG or DXF.
 
-The core accepts already loaded, source-identified geometry and explicit view
-parameters, rather than requiring a particular input file format. Its small
-neutral geometry types are consistent with IFCCAD conventions, but do not
-depend on a CAD document model, IFClite, a UI, or a renderer. For example, a
-material region is a geometric result with a material relationship, not yet a
-CAD Hatch with a chosen drawing pattern.
+## Roadmap
 
-### Input routes
+### Keep drawings useful when the model changes
 
-The project distinguishes file parsing and BIM model evaluation from projection.
-Three input routes ultimately supply the same source-identified geometry,
-placements, units and explicit view parameters to the core:
+If a wall moves 200 mm, a dimension snapped to its face should follow that
+face. If the wall was replaced, the drafter should be able to check the
+attachment before accepting a new one.
 
-- **STEP IFC file:** use the native Rust IFClite processing pipeline to read
-  the IFC and evaluate its geometry, retaining source identities.
-- **IFCX file:** provide a future adapter for composed IFCX models, preferably
-  following the shared [`ifcx-rs`](https://github.com/OpenAEC-Foundation/ifcx-rs)
-  route. Resolve composition, imports, occurrence placements, and supported
-  geometry before projecting. IFClite also offers IFCX support through its
-  `@ifc-lite/ifcx` package; this is distinct from the native Rust STEP
-  processing API and is not assumed to be a drop-in Rust IFCX loader.
-- **Already loaded BIM model:** accept geometry directly from a caller's
-  in-memory model, for example Open BIM Suite's runtime `Model`, whether it
-  was loaded from IFC or IFCX, another supported format, or constructed and
-  edited in the Modeller. No export to IFC or second parsing pass is required.
+- **Associative dimensions** ([#21](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/21)) — find the same point on a moved object when regenerating an XREF or an editable view. This builds on work to match lines across revisions ([#7](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/7)).
+- **Revision review** ([#25](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/25)) — show what changed in a reloaded plan and which IFC objects caused the change.
+- **Editable views** ([#14](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/14)) — keep the link to the IFC model while allowing local CAD edits and resolving conflicts on reload.
 
-Open BIM Suite currently uses IFClite for STEP IFC and `ifcx-core` for IFCX
-parsing, with its own composition and scene extraction. The ongoing
-[Suite #220](https://github.com/OpenAEC-Foundation/open-bim-suite/issues/220)
-work proposes sharing more of the IFCX composition through `ifcx-rs`.
-The IFCX file adapter should build on a qualified shared route rather than
-introducing a third independent IFCX reader. Its implementation and coverage
-are follow-up work, not prerequisites for extracting the projection core or
-using the existing application runtime models.
+### Use more of the information in the IFC
 
-A projection API can supply a lightweight runtime preview or the input to an
-adapter. An optional document API can produce an owned, typed
-`ifccad::IfccadDocument` for a new editable drawing without serializing a
-temporary file. The adapter supplies CAD-specific identities, layers,
-appearance, patterns, and ownership. It must report unsupported or changed
-semantics rather than silently flattening them.
+- Put walls, doors and other elements on configurable CAD layers by element type and by whether they are cut or seen below ([#26](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/26)).
+- Label rooms with names, numbers and areas from IFC spaces ([#27](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/27)).
+- Draw door swings and conventional door and window symbols ([#28](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/28)).
+- Identify cut regions, openings and material boundaries so CAD applications can hatch them correctly ([#11](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/11)).
 
-For standalone drawings, prefer materializing an `IfccadDocument` once and
-using the existing typed OpenCADDocument conversion when a CAD runtime needs
-`Document`. This reuses one CAD mapping, without an intermediate file.
-The trade-offs are an additional in-memory conversion, compatible dependency
-versions, and the need to explicitly preserve provenance and report any
-unsupported semantics. An optional direct mapping from the projection result
-to OpenCADDocument remains possible for live references or other workloads
-where measured cost or a demonstrated semantic gap justifies it. Do not
-require document materialization for a projection-only preview.
+### Improve drawing quality and add more views
 
-An existing drawing is not replaced on every regeneration. The consuming
-application owns editing, stable CAD identities, local overrides, associativity,
-collision and split/merge handling, and undo/redo. The shared generator returns
-source-aware geometry and evidence of continuity to support those updates.
+| Area | Work to follow |
+| --- | --- |
+| Line quality | Investigate long diagonals across rooms ([#22](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/22)), ambiguous mesh edges ([#3](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/3)) and visibility near outlines ([#12](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/12)). Test wall junctions ([#8](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/8)) and define how overlapping lines should meet ([#9](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/9)). |
+| Model diagnostics | Trace geometry warnings to objects and lines ([#23](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/23)) and preserve precision across large models ([#19](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/19)). |
+| More drawing types | Generate sections, elevations and reflected ceiling plans ([#15](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/15)) and support hidden lines in structural plans ([#16](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/16)). |
+| Terrain | Distinguish terrain from building elements ([#24](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/24)) and define when terrain sections can be closed ([#18](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/18)). |
+| Integrations | Give each Open CAD Studio preview a unique result ID ([#4](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/4)) and verify which [Open BIM Suite](https://github.com/OpenAEC-Foundation/open-bim-suite) drawing workflows can use the shared library ([#17](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/17)). |
 
-## Development direction
+[Browse all issues or suggest an improvement](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues). For unexpected
+linework, a screenshot, the cut height and viewing depth, and a small IFC
+example you can share will help us reproduce the problem.
 
-### First contribution: shared floor-plan generation
+## For developers
 
-- Select the currently applicable common projection code from Suite and OCS,
-  keeping each application's existing behavior within the agreed scope.
-- Accept meshes with explicit units, placements and source occurrence identities,
-  and a bounded orthographic floor-plan definition (cut height and view depth).
-- Generate cut and visible projection line segments, retaining the contributing
-  source object(s) and the projection role through clipping and deduplication.
-- Keep the projection output independent of DWG handles and IFCCAD allocation.
-- Add shared, small regression fixtures and compare semantic results with both
-  applications before dependency adoption.
+### Run the examples
 
-### Follow-up contributions
+From the repository root, use stable Rust and Cargo. On the shared Windows
+development machine, run build and test commands through the [build coordinator](AGENTS.md).
 
-- Improve visible silhouettes while preserving depth-based occlusion.
-- Add direct IFCX file input through the agreed shared IFCX reader and
-  composition route; verify the result against equivalent already-loaded input.
-- Support the existing vertical sections, elevations, ceiling/structural views
-  and hidden-line behavior where agreed with consumers.
-- Preserve material-part boundaries and closed cut-face loops, including holes.
-- Carry native line-pattern and hatch intent where supported; keep material-to-
-  pattern choices and scale-dependent drawing rules explicit, rather than
-  reducing all patterns to rendered strokes.
-- Extend to analytic curves, polylines and symbols where their source semantics
-  can be established.
-- Investigate reusable drawing rules and automatic annotation separately from
-  the initial projection extraction.
+```sh
+cargo run --locked -p bim-drawing-ifc --example prepare_ifc -- crates/bim-drawing-ifc/tests/fixtures/two-walls.ifc demo 1.2 1.5
+```
 
-These are directions, not claims of implemented support. Select and qualify
-each increment against real consumer requirements.
+The [IFC example](crates/bim-drawing-ifc/examples/prepare_ifc.rs) loads the
+file once and prints storeys, selection statistics and segment counts for
+both full and depth-filtered projections. The arguments are the IFC path,
+a source key you assign, the **absolute cut elevation** in metres and the
+viewing depth in metres. The example writes its results to the console.
 
-## Identity and interoperability
+To project an [in-memory box](crates/bim-drawing/examples/floor_plan.rs)
+without an IFC file, run the core example.
 
-A generated line or region can derive from more than one BIM object. A
-source relationship should include the source dataset/occurrence, a persistent
-object identity when available, and an explicit generation role; file paths,
-STEP entity numbers and runtime CAD handles alone are not durable identities.
+```sh
+cargo run --locked -p bim-drawing --example floor_plan
+```
 
-The generator should preserve this provenance from the model through projection
-and clipping, and report ambiguous correspondence rather than guessing.
-Project/view ownership, the persistent generation recipe, and local CAD edits
-are defined by the application's shared documentation and IFCCAD contracts.
-DWG/DXF exchange remains the responsibility of the consuming application
-and its CAD document layer.
+### Integrate the library
 
-## Adoption and compatibility
+1. **Prepare geometry.** [`bim-drawing-ifc`](crates/bim-drawing-ifc) reads STEP IFC with IFClite. Call `load_ifc` once, then `PreparedIfc::prepare_plan` for each view. `GeometrySelection::DepthRange` filters whole objects after tessellation, so an object spanning multiple storeys can still appear in the plan. See [IFC preparation](docs/verification/ifc-preparation.md).
+2. **Project a view.** [`bim-drawing`](crates/bim-drawing) is a headless Rust library with only the standard library at runtime. Applications with evaluated meshes can provide a borrowed `input::ProjectionScene` directly. `project` returns an owned report or an explicit failure. Keep the cut and projected roles and all contributors when creating CAD entities.
+3. **Compare revisions.** `compare_views` matches unambiguous unchanged visible lines. With optional `FeatureEvidenceSet` records, `compare_feature_views` also handles verified translations and certain changes to rectangular boxes. See [line comparison](docs/verification/bounded-continuity/report.md) and [source feature comparison](docs/design/source-feature-comparison.md).
 
-Suite and OCS should explicitly pin reviewed commits or releases of the shared
-library. Changes to this repository's main branch do not automatically change
-a consumer's build. Each consumer updates its selected revision and runs its
-own regressions. Keep cross-consumer fixtures in the shared library, including
-tests for source provenance, occlusion, and numerical correctness.
+Keep source identity, revision, object occurrence and projection result ID
+separate. One IFC GlobalId can contribute to many lines. A line may disappear
+because it is hidden or filtered. Keep the last accepted view on failure and
+review partial results before replacing it. The host application owns snap
+intent, persistent CAD handles, dimension updates and undo.
 
-Initial cooperation and migration are discussed in:
+### Projection profiles and compatibility
 
-- [Open BIM Suite #333 - shared floor-plan and CAD conversion library](https://github.com/OpenAEC-Foundation/open-bim-suite/issues/333).
-- [Open CAD Studio #3338 - IFC2PLAN](https://github.com/HakanSeven12/OpenCADStudio/pull/3338).
-- [Open CAD Studio #3662 - IFC floor plans as external references](https://github.com/HakanSeven12/OpenCADStudio/pull/3662).
-- [Open BIM Suite #329 - visible silhouettes and occlusion](https://github.com/OpenAEC-Foundation/open-bim-suite/issues/329).
-- [IFCCAD #13 - associative updates and stable generated-geometry identity](https://github.com/OpenAEC-Foundation/ifccad/issues/13).
+| Profile | When to use it |
+| --- | --- |
+| `SharedV2` | The frozen default used by `project` and the IFC example. |
+| `Current` | Select explicitly with `project_with_profile` for object-scoped edges ([#1](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/1)), curved surface silhouettes ([#2](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/2)) and local depth tests. It reports `bim-drawing:downward-plan/4` and output contract 2. |
+| `OcsLegacyV1` | Reproduce existing [legacy OCS references](docs/ocs-legacy-profile.md) using the full scene. Never silently upgrade a saved reference. |
 
-## Design proposals
+Saved V3 snapshots can still be compared. The V3 generator has been retired.
+Applications pin and test a library revision independently. See the
+[visibility and silhouette checks](docs/verification/visibility-silhouettes/report.md)
+for the scope and limitations of the current profile.
 
-The current input/output proposals are documented separately from implementation:
+### Run the tests
 
-- [Projection input interface and Rust types](docs/superpowers/specs/2026-12-01-projection-input-design.md).
-- [ProjectedView output and optional derivation evidence](docs/superpowers/specs/2026-12-01-projected-view-design.md).
-- [Manual continuity examples and information limits](docs/superpowers/specs/2026-12-01-projected-view-continuity-examples.md).
-- [Compatibility with existing Suite and OCS implementations](docs/superpowers/specs/2026-12-01-projection-consumer-compatibility.md).
-- [First floor-plan slice implementation plan](docs/superpowers/plans/2026-12-01-first-floor-plan-slice.md).
+The parity tests use frozen reference exports from Open CAD Studio and Open
+BIM Suite. They require Python 3 available as `python` to check the reference files.
 
-The concrete first output uses straight segments with source attribution.
-Retained derivations are optional; analytic curves and correspondence algorithms
-remain future work. These documents are proposals, not claims of implemented support.
-
-## License and contributions
-
-The project uses **LGPL-3.0-or-later**, matching Suite. Suite-origin notices are retained. The user's own OCS adaptations are included under their additional license grant for this project; this does not relicense other OCS code. See [LICENSE](LICENSE) and the [per-source provenance record](docs/provenance/first-floor-plan-slice.md).
-
-
-## First floor-plan implementation
-
-The headless Rust crate is `crates/bim-drawing`. Runtime dependencies: standard library only. Applications keep their evaluated model and expose borrowed F32/F64 positions, triangle ranges, placements and source identities through `input::ProjectionScene`. `project(ProjectionRequest)` returns an owned report or an explicit failure.
-
-```powershell
-cargo run -p bim-drawing --locked --example floor_plan
+```sh
+cargo test -p bim-drawing --locked
 cargo test --workspace --locked
 ```
 
-Compiling/checking commands on the shared Windows development computer must use the shared build-slot runner described in AGENTS.md.
+See the [floor plan verification](docs/verification/first-floor-plan-slice.md)
+and [IFClite contour evaluation](docs/verification/ifclite-contour/report.md)
+([#10](https://github.com/OpenAEC-Foundation/open-bim-drawing/issues/10)) for the fixtures and comparison methods.
 
-The first profile supports straight cut and visible projected segments in a downward, world-aligned plan, arbitrary finite nonsingular affine batch placement and metre/unit conversion. Cut, projection and occlusion participation are independent. Sources, objects, optional material/part and presentation metadata survive projection. Partially overlapping lines are split at changes in their contributors; roles remain separate. The result records coverage, generation context, bounds and actual approximate depth-raster settings.
+## License
 
-Persistent object identity is required by default. Explicit preview/legacy input can allow SnapshotLocal identities, accompanied by object-scoped warnings. Successful empty output is Complete. The default `EvidenceMode::None` retains no derivations or hidden candidate-attribution archive. Derivations, crop, seam groups and other view orientations fail explicitly in this first profile. Curves, filled cut regions/hatching and CAD continuity matching remain future work.
-
-See the [in-memory box example](crates/bim-drawing/examples/floor_plan.rs), [execution evidence](docs/verification/first-floor-plan-slice.md) and [source/license record](docs/provenance/first-floor-plan-slice.md). Consumer adoption still requires separate production adapters; the test exporters exercise the original OCS/Suite paths without installing this crate there. The parity tests require both genuine frozen reference files and Python for their integrity checks; missing references fail rather than skip.
+[LGPL-3.0-or-later](LICENSE). Open BIM Suite copyright notices are retained.
+The author's Open CAD Studio adaptations are included under a separate grant
+for this project. Other Open CAD Studio code remains under its original terms.
+See the [source provenance record](docs/provenance/first-floor-plan-slice.md).
