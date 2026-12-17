@@ -156,6 +156,34 @@ pub fn load_ifc_with_policy(
     options: &IfcLoadOptions,
     policies: IfcLoadPolicy,
 ) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_impl(bytes, options, policies, false)
+}
+
+/// Load for point continuity and verify whether geometry loss or an incomplete
+/// CSG summary can be localized by replaying implicated product jobs. This leaves the
+/// original IFClite geometry and diagnostics intact.
+pub fn load_ifc_for_continuity(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policies: IfcLoadPolicy,
+) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_impl(bytes, options, policies, true)
+}
+
+/// The source revision used by IFC projections, computed without meshing.
+pub fn ifc_source_revision(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn load_ifc_impl(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policies: IfcLoadPolicy,
+    verify_scope: bool,
+) -> Result<IfcLoadReport, IfcLoadError> {
     let policy = policies.csg_failures;
     let source = &options.source;
     if [&source.identity, &source.coordinate_system]
@@ -168,13 +196,45 @@ pub fn load_ifc_with_policy(
     let request = ProcessingRequest::full_pass().instancing(false);
     #[cfg(test)]
     crate::BACKEND_PASSES.with(|n| n.set(n.get() + 1));
+    let prepare = || {
+        let mut audit = crate::csg_scope::ScopeAudit::new(verify_scope);
+        let result = process(content, &request, &mut audit);
+        validate_backend_with_csg_policy(
+            result.metadata.length_unit_refused,
+            &result.stats,
+            policy,
+        )?;
+        let mut quality = geometry_quality(&result.stats);
+        let mut localized_loss = std::collections::BTreeSet::new();
+        if verify_scope && policy == IfcCsgFailurePolicy::Warn && quality.unlocalized {
+            if let Some(scope) = crate::csg_scope::verified_affected_products(
+                content,
+                &request,
+                &result,
+                &audit,
+                &quality.affected_step_ids,
+            ) {
+                localized_loss.extend(scope.difference(&quality.affected_step_ids).copied());
+                quality.affected_step_ids = scope;
+                quality.unlocalized = false;
+            }
+        }
+        Ok((result, quality, audit, localized_loss))
+    };
     #[cfg(not(target_arch = "wasm32"))]
-    let result = ifc_lite_processing::run_on_geometry_pool(|| process(content, &request, &mut ()))
-        .map_err(|e| error("ifc.geometry_failed", e.to_string()))?;
+    let (result, geometry_quality, audit, localized_loss) =
+        ifc_lite_processing::run_on_geometry_pool(prepare)
+            .map_err(|e| error("ifc.geometry_failed", e.to_string()))??;
     #[cfg(target_arch = "wasm32")]
-    let result = process(content, &request, &mut ());
-    validate_backend_with_csg_policy(result.metadata.length_unit_refused, &result.stats, policy)?;
+    let (result, geometry_quality, audit, localized_loss) = prepare()?;
     let mut diagnostics = backend_diagnostics(&result.stats);
+    diagnostics.extend(localized_loss.into_iter().map(|step_id| IfcDiagnostic {
+        code: "ifc.geometry_loss_object",
+        message: format!(
+            "IFClite removed degenerate triangles from product #{step_id}. Check its boundaries."
+        ),
+        object_step_id: Some(step_id),
+    }));
     if policy == IfcCsgFailurePolicy::Warn
         && (result.stats.total_csg_failures > 0 || result.stats.products_with_failures > 0)
     {
@@ -214,7 +274,7 @@ pub fn load_ifc_with_policy(
         .and_then(|m| m.get(14))
         .copied()
         .unwrap_or(0.);
-    let (project, storeys, ambiguous_global_ids) =
+    let (project, storeys, ambiguous_global_ids, external_features) =
         crate::storeys::read_project_and_storeys(content, scale, building_z);
     if !ambiguous_global_ids.is_empty() {
         if policies.object_identity == IfcIdentityPolicy::RejectAmbiguous {
@@ -228,8 +288,8 @@ pub fn load_ifc_with_policy(
     }
     let mut objects = BTreeMap::<u32, IfcObjectMetadata>::new();
     let mut converted = vec![];
-    let mut orientations = BTreeMap::new();
-    let mut decoder = ifc_lite_core::EntityDecoder::new(content);
+    let index = std::sync::Arc::new(ifc_lite_core::decoder::build_entity_index(content));
+    let mut decoder = ifc_lite_core::EntityDecoder::with_arc_index(content, index.clone());
     for mesh in result.meshes {
         if matches!(
             mesh.ifc_type.to_ascii_uppercase().as_str(),
@@ -266,10 +326,6 @@ pub fn load_ifc_with_policy(
                 bounds.max_metres[k] = bounds.max_metres[k].max(v as f64);
             }
         }
-        orientations.entry(mesh.express_id).or_insert_with(|| {
-            let product = decoder.decode_by_id(mesh.express_id).ok()?;
-            crate::feature_orientation::certified(&product, &mut decoder)
-        });
         let object = objects
             .entry(mesh.express_id)
             .or_insert_with(|| IfcObjectMetadata {
@@ -307,15 +363,54 @@ pub fn load_ifc_with_policy(
             indices,
         })
         .collect();
-    let revision = Sha256::digest(bytes)
+    // Each product has an independent certificate. Share only the immutable
+    // STEP offsets and audited receipts. The indexed iterator preserves the
+    // ordered object table, regardless of the geometry pool's scheduling.
+    let products: Vec<_> = objects.keys().copied().collect();
+    let certify = |decoder: &mut ifc_lite_core::EntityDecoder<'_>, &id: &u32| {
+        let product = decoder.decode_by_id(id).ok()?;
+        let explicit_body = external_features
+            .as_ref()
+            .is_some_and(|hosts| !hosts.contains(&id))
+            && audit.complete_product(id);
+        crate::feature_orientation::certified(
+            &product,
+            decoder,
+            explicit_body.then_some(scale),
+            &index,
+        )
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let source_geometry = if verify_scope && products.len() >= 64 {
+        use rayon::prelude::*;
+        ifc_lite_processing::run_on_geometry_pool(|| {
+            products
+                .par_iter()
+                .with_min_len(16)
+                .map_init(
+                    || ifc_lite_core::EntityDecoder::with_arc_index(content, index.clone()),
+                    certify,
+                )
+                .collect()
+        })
+        .map_err(|e| error("ifc.geometry_failed", e.to_string()))?
+    } else {
+        products
+            .iter()
+            .map(|id| certify(&mut decoder, id))
+            .collect()
+    };
+    #[cfg(target_arch = "wasm32")]
+    let source_geometry = products
         .iter()
-        .map(|b| format!("{b:02x}"))
+        .map(|id| certify(&mut decoder, id))
         .collect();
+    let revision = ifc_source_revision(bytes);
     Ok(IfcLoadReport {
         model: PreparedIfc {
-            geometry_quality: geometry_quality(&result.stats),
+            geometry_quality,
             meshes,
-            orientations: objects.keys().map(|id| orientations[id]).collect(),
+            source_geometry,
             features: std::sync::OnceLock::new(),
             objects: objects.into_values().collect(),
             storeys,

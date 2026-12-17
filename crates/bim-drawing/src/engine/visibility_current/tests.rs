@@ -257,17 +257,15 @@ fn each_private_budget_returns_failure_not_empty_success() {
     }
 }
 #[test]
-fn uncertain_nonzero_area_is_a_numerical_failure() {
+fn certified_skinny_foreground_triangle_can_occlude() {
     let mut s = surface(0.);
     s.meshes[0] = (
         vec![0., 0., -1., 1., 0., -1., 1., 1e-16, -1.],
         vec![0, 1, 2],
     );
     s.batches[0].range = 0..1;
-    let Err(failure) = visible(&s.request("thin"), vec![line([[0., 0., 2.], [1., 0., 2.]])]) else {
-        panic!("uncertain area disappeared")
-    };
-    assert_eq!(failure.diagnostics[0].code, "visibility.numerical_failure");
+    let result = visible(&s.request("thin"), vec![line([[0., 0., 2.], [1., 0., 2.]])]).unwrap();
+    assert!(result.stage.segments.is_empty());
 }
 #[test]
 fn subpixel_shadow_is_a_documented_sampling_limit() {
@@ -394,4 +392,107 @@ fn dense_tile_can_ignore_deeper_faces_and_stop_at_a_proven_occluder() {
         output.stage.segments[0].ends,
         [[0., 0.25, 1.], [1., 0.25, 1.]]
     );
+}
+
+#[test]
+fn edge_on_faces_keep_bounds_without_consuming_index_slots() {
+    let mut scene = surface(0.);
+    scene.add(
+        vec![2., 0., -1., 2., 1., -1., 2., 0., -2.],
+        vec![0, 1, 2],
+        0,
+    );
+    scene.batches.last_mut().unwrap().flags.occlude = true;
+    let out = visible_with_limits(
+        &scene.request("zero area"),
+        vec![line([[0., 0.25, 2.], [1., 0.25, 2.]])],
+        VisibilityLimits {
+            triangles: 2,
+            ..VisibilityLimits::default()
+        },
+    )
+    .unwrap();
+    let VisibilityEvaluation::TriangleGrid(rec) = out.evaluation else {
+        panic!()
+    };
+    assert_eq!(rec.clipped_triangles, 3);
+    assert_eq!(rec.sample_pixel_metres, 2. / 16.);
+    assert!(out.stage.segments.is_empty());
+}
+
+#[test]
+fn remembered_occluder_must_cover_the_new_point_and_be_in_front() {
+    let scene = surface(0.);
+    let r = scene.request("local depth");
+    let edges = [line([[0., 0., 2.], [1., 1., 2.]])];
+    let mut grid = TriangleGrid::build(&r, &edges, VisibilityLimits::default()).unwrap();
+    assert!(grid.is_hidden(&r, [0.8, 0.2, 2.]).unwrap());
+    assert!(grid.is_hidden(&r, [0.8, 0.3, 2.]).unwrap());
+    assert!(!grid.is_hidden(&r, [0.8, 0.3, 0.5]).unwrap());
+    assert!(grid.is_hidden(&r, [0.8, 0.3, 2.]).unwrap());
+    assert!(grid.is_hidden(&r, [0.2, 0.8, 2.]).unwrap());
+    assert!(!grid.is_hidden(&r, [1.1, 0.8, 2.]).unwrap());
+}
+
+#[test]
+fn adjacent_queries_recheck_depth_and_do_not_charge_a_miss_twice() {
+    let scene = surface(2.);
+    let r = scene.request("sloping plane");
+    let mut grid = TriangleGrid::build(
+        &r,
+        &[],
+        VisibilityLimits {
+            tests: 5,
+            ..VisibilityLimits::default()
+        },
+    )
+    .unwrap();
+    // Two checks to find the second triangle, then one to prove it again.
+    assert!(grid.is_hidden(&r, [0.2, 0.8, 2.]).unwrap());
+    assert!(grid.is_hidden(&r, [0.3, 0.8, 2.]).unwrap());
+    // Still inside that triangle, now in front of it. Two checks left.
+    assert!(!grid.is_hidden(&r, [0.6, 0.8, 2.]).unwrap());
+    assert_eq!(grid.record().triangle_tests, 5);
+    assert_eq!(
+        grid.is_hidden(&r, [0.3, 0.8, 2.]).unwrap_err().diagnostics[0].code,
+        "projection.resource_limit"
+    );
+}
+
+#[test]
+fn crossing_the_diagonal_finds_the_other_occluder_within_budget() {
+    let scene = surface(0.);
+    let r = scene.request("shared edge");
+    let mut grid = TriangleGrid::build(
+        &r,
+        &[],
+        VisibilityLimits {
+            tests: 3,
+            ..VisibilityLimits::default()
+        },
+    )
+    .unwrap();
+    assert!(grid.is_hidden(&r, [0.8, 0.2, 2.]).unwrap());
+    assert!(grid.is_hidden(&r, [0.2, 0.8, 2.]).unwrap());
+    assert_eq!(grid.record().triangle_tests, 3);
+}
+
+#[test]
+fn remembered_triangle_is_rechecked_across_tiles() {
+    let mut scene = surface(0.);
+    scene.options.visibility.long_side_pixels = 256;
+    let r = scene.request("separate tiles");
+    let mut grid = TriangleGrid::build(
+        &r,
+        &[],
+        VisibilityLimits {
+            tests: 3,
+            ..VisibilityLimits::default()
+        },
+    )
+    .unwrap();
+    // The second triangle spans both tiles. Two checks, then one.
+    assert!(grid.is_hidden(&r, [0.1, 0.9, 2.]).unwrap());
+    assert!(grid.is_hidden(&r, [0.6, 0.9, 2.]).unwrap());
+    assert_eq!(grid.record().triangle_tests, 3);
 }

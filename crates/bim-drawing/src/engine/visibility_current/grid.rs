@@ -94,6 +94,7 @@ pub(super) struct TriangleGrid {
     tile_roots: Vec<Option<usize>>,
     nodes: Vec<TileNode>,
     work_checks: usize,
+    last_occluder: Option<usize>,
 }
 fn resource(r: &ProjectionRequest<'_>) -> ProjectionFailure {
     failure(
@@ -115,6 +116,7 @@ impl TriangleGrid {
         limits: VisibilityLimits,
     ) -> Result<Self, ProjectionFailure> {
         let mut triangles = Vec::new();
+        let mut clipped = 0usize;
         let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
         let mut bound = |p: [f64; 3]| {
             for k in 0..2 {
@@ -148,14 +150,28 @@ impl TriangleGrid {
                     )
                 })?;
                 for k in 1..used.saturating_sub(1) {
-                    if triangles.len() >= limits.triangles {
-                        return Err(resource(r));
-                    }
-                    triangles.try_reserve(1).map_err(|_| resource(r))?;
                     let t = [poly[0], poly[k], poly[k + 1]];
                     for p in t {
                         bound(p);
                     }
+                    // Keep the original bounds, sampling pitch and clipped count.
+                    // Exclude only the exact zero-area case already rejected by depth_at.
+                    clipped = clipped.checked_add(1).ok_or_else(|| resource(r))?;
+                    let uv = t.map(|p| [p[0], p[1]]);
+                    if matches!(orientation(uv[0], uv[1], uv[2]), Ok(0.0)) {
+                        continue;
+                    }
+                    if triangles.len() >= limits.triangles {
+                        return Err(failure(
+                            r,
+                            "projection.resource_limit",
+                            &format!(
+                                "Visibility index triangle limit exceeded (maximum {})",
+                                limits.triangles
+                            ),
+                        ));
+                    }
+                    triangles.try_reserve(1).map_err(|_| resource(r))?;
                     triangles.push(t);
                 }
             }
@@ -198,6 +214,7 @@ impl TriangleGrid {
             tile_roots,
             nodes: Vec::new(),
             work_checks: 0,
+            last_occluder: None,
             offsets: zeros(r, count.checked_add(1).ok_or_else(|| resource(r))?)?,
             ids: vec![],
             limits,
@@ -266,7 +283,7 @@ impl TriangleGrid {
                 )?);
             }
         }
-        grid.record.clipped_triangles = grid.triangles.len();
+        grid.record.clipped_triangles = clipped;
         grid.record.triangle_tile_references = total;
         Ok(grid)
     }
@@ -291,20 +308,37 @@ impl TriangleGrid {
             .point_queries
             .checked_add(1)
             .filter(|n| *n <= self.limits.queries)
-            .ok_or_else(|| resource(r))?;
+            .ok_or_else(|| {
+                failure(
+                    r,
+                    "projection.resource_limit",
+                    &format!(
+                        "Visibility point query limit exceeded (maximum {})",
+                        self.limits.queries
+                    ),
+                )
+            })?;
         let p = self.tile([point[0], point[1]]);
         let cell = p[1] * self.record.tile_dimensions[0] + p[0];
         let mut uncertain = false;
+        // A triangle can cover adjacent tiles. Test it once at this point,
+        // keeping a numerical failure pending unless another face hides us.
+        let range = self.offsets[cell]..self.offsets[cell + 1];
+        if !range.is_empty() {
+            if let Some(id) = self.last_occluder {
+                if self.triangle_hides(r, point, id, &mut uncertain)? {
+                    return Ok(true);
+                }
+            }
+        }
         let hidden = if let Some(node) = self.tile_roots[cell] {
             self.node_hides(r, point, node, &mut uncertain)?
         } else {
-            self.triangles_hide(
-                r,
-                point,
-                self.offsets[cell]..self.offsets[cell + 1],
-                &mut uncertain,
-            )?
+            self.triangles_hide(r, point, range, &mut uncertain)?
         };
+        if !hidden {
+            self.last_occluder = None;
+        }
         // One proven foreground surface is sufficient. If the only possible
         // occluder could not be evaluated, keep the fail-closed behavior.
         if !hidden && uncertain {
@@ -322,7 +356,13 @@ impl TriangleGrid {
             .work_checks
             .checked_add(1)
             .filter(|n| *n <= self.limits.tests)
-            .ok_or_else(|| resource(r))?;
+            .ok_or_else(|| {
+                failure(
+                    r,
+                    "projection.resource_limit",
+                    &format!("Visibility work limit exceeded during index traversal or triangle testing (maximum {})", self.limits.tests),
+                )
+            })?;
         Ok(())
     }
 
@@ -365,21 +405,38 @@ impl TriangleGrid {
         ids: std::ops::Range<usize>,
         uncertain: &mut bool,
     ) -> Result<bool, ProjectionFailure> {
-        let bias = self.record.depth_bias_metres;
         for i in ids {
-            self.charge_check(r)?;
-            let triangle = self.triangles[self.ids[i] as usize];
-            if point[2] <= near_depth(triangle) + bias {
-                continue;
-            }
-            self.record.triangle_tests += 1;
-            match depth_at(triangle, [point[0], point[1]]) {
-                Ok(Some(depth)) if point[2] > depth + bias => return Ok(true),
-                Err(()) => *uncertain = true,
-                _ => {}
+            let id = self.ids[i] as usize;
+            // Do not charge a second time for the same failed candidate.
+            if self.last_occluder != Some(id) && self.triangle_hides(r, point, id, uncertain)? {
+                self.last_occluder = Some(id);
+                return Ok(true);
             }
         }
         Ok(false)
+    }
+
+    fn triangle_hides(
+        &mut self,
+        r: &ProjectionRequest<'_>,
+        point: [f64; 3],
+        id: usize,
+        uncertain: &mut bool,
+    ) -> Result<bool, ProjectionFailure> {
+        self.charge_check(r)?;
+        let triangle = self.triangles[id];
+        let bias = self.record.depth_bias_metres;
+        if point[2] <= near_depth(triangle) + bias {
+            return Ok(false);
+        }
+        self.record.triangle_tests += 1;
+        match depth_at(triangle, [point[0], point[1]]) {
+            Ok(depth) => Ok(depth.is_some_and(|z| point[2] > z + bias)),
+            Err(()) => {
+                *uncertain = true;
+                Ok(false)
+            }
+        }
     }
 
     pub(super) fn record(&self) -> TriangleGridRecord {
@@ -405,12 +462,12 @@ fn depth_at(t: Triangle, p: [f64; 2]) -> Result<Option<f64>, ()> {
     if area == 0. {
         return Ok(None);
     }
-    let numerators = [
+    let subareas = [
         orientation(uv[1], uv[2], p)?,
         orientation(uv[2], uv[0], p)?,
         orientation(uv[0], uv[1], p)?,
     ];
-    if numerators
+    if subareas
         .iter()
         .any(|v| *v != 0. && v.is_sign_positive() != area.is_sign_positive())
     {
@@ -419,10 +476,27 @@ fn depth_at(t: Triangle, p: [f64; 2]) -> Result<Option<f64>, ()> {
     let scale = (0..2)
         .flat_map(|k| [(t[1][k] - t[0][k]).abs(), (t[2][k] - t[0][k]).abs()])
         .fold(0., f64::max);
-    if !scale.is_finite() || (area / scale / scale).abs() <= 32. * f64::EPSILON {
+    if !scale.is_finite() {
         return Err(());
     }
-    let weights = numerators.map(|v| v / area);
+    // At a certified interior point the subareas have the same sign.
+    // For narrow triangles compute their magnitudes from the expansions,
+    // then sum them without cancellation to normalize the weights.
+    let (subareas, denominator) = if (area / scale / scale).abs() <= 32. * f64::EPSILON {
+        let precise = [
+            orientation_with_precision(uv[1], uv[2], p, true)?,
+            orientation_with_precision(uv[2], uv[0], p, true)?,
+            orientation_with_precision(uv[0], uv[1], p, true)?,
+        ];
+        let total: f64 = precise.iter().sum();
+        if total == 0. || !total.is_finite() {
+            return Err(());
+        }
+        (precise, total)
+    } else {
+        (subareas, area)
+    };
+    let weights = subareas.map(|v| v / denominator);
     let depth = weights[0] * t[0][2] + weights[1] * t[1][2] + weights[2] * t[2][2];
     if depth.is_finite() {
         // The point is inside the triangle: affine depth cannot fall outside
@@ -442,6 +516,15 @@ fn two_sum(a: f64, b: f64) -> (f64, f64) {
     (x, (a - (x - bv)) + (b - bv))
 }
 fn orientation(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<f64, ()> {
+    orientation_with_precision(a, b, c, false)
+}
+
+fn orientation_with_precision(
+    a: [f64; 2],
+    b: [f64; 2],
+    c: [f64; 2],
+    use_expansion: bool,
+) -> Result<f64, ()> {
     let u = [two_sum(b[0], -a[0]), two_sum(b[1], -a[1])];
     let v = [two_sum(c[0], -a[0]), two_sum(c[1], -a[1])];
     if u.iter()
@@ -456,7 +539,7 @@ fn orientation(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<f64, ()> {
     if !left.is_finite() || !right.is_finite() {
         return Err(());
     }
-    if det.abs() > 32. * f64::EPSILON * (left.abs() + right.abs()) {
+    if !use_expansion && det.abs() > 32. * f64::EPSILON * (left.abs() + right.abs()) {
         return Ok(det);
     }
     let mut expansion = [0.; 32];
@@ -581,16 +664,13 @@ mod tests {
     }
 
     #[test]
-    fn review_rounded_zero_cannot_hide_a_nonzero_triangle() {
+    fn review_rounded_zero_retains_certified_nonzero_coverage() {
         let e = 2f64.powi(-52);
         let result = depth_at(
             [[0., 0., 1.], [1., 1. - e, 1.], [1. - e, 1. - 2. * e, 1.]],
             [0., 0.],
         );
-        assert!(
-            result.is_err(),
-            "unresolved nonzero area must not become uncovered"
-        );
+        assert_eq!(result, Ok(Some(1.)));
     }
     #[test]
     fn review_skinny_triangle_cannot_extrapolate_outside_coverage() {
@@ -603,6 +683,25 @@ mod tests {
             "outside point acquired extrapolated depth: {result:?}"
         );
     }
+    #[test]
+    fn ifc_revision_regression_skinny_slope_keeps_same_point_depth() {
+        let thin = 2f64.powi(-50);
+        let t = [[0., 0., 0.25], [1., 0., 1.25], [0.5, thin, 0.75]];
+        for triangle in [t, [t[2], t[1], t[0]]] {
+            assert_eq!(depth_at(triangle, [0.5, thin * 0.5]), Ok(Some(0.75)));
+            assert_eq!(depth_at(triangle, [0.125, thin * 0.5]), Ok(None));
+        }
+    }
+
+    #[test]
+    fn an_unrepresentable_determinant_still_fails_closed() {
+        let small = 2f64.powi(-600);
+        assert_eq!(
+            depth_at([[0., 0., 1.], [small, 0., 1.], [0., small, 1.]], [0., 0.]),
+            Err(())
+        );
+    }
+
     #[test]
     fn impossible_allocation_returns_resource_failure() {
         let s = crate::test_support::FixtureScene::empty();

@@ -135,10 +135,9 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
         return Err(fail());
     }
     let mut scanner = ifc_lite_core::EntityScanner::new(content);
-    let decoder = ifc_lite_core::EntityDecoder::new(content);
     // The backend scanner deliberately skips unrecognized text. Reject unconsumed
     // DATA statements here instead of accepting a partially read model.
-    let mut ids = std::collections::BTreeSet::new();
+    let mut ids = Vec::new();
     for statement in text[data..end].split(';') {
         let statement = statement.trim();
         if statement.is_empty() {
@@ -150,9 +149,10 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
             return Err(fail());
         }
         let id = id.parse::<u32>().map_err(|_| fail())?;
-        if id == 0 || !ids.insert(id) {
+        if id == 0 {
             return Err(fail());
         }
+        ids.push(id);
         let expression = expression.trim();
         let (kind, _) = expression.split_once('(').ok_or_else(fail)?;
         if kind.trim().is_empty()
@@ -165,18 +165,54 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
             return Err(fail());
         }
     }
+    ids.sort_unstable();
+    if ids.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err(fail());
+    }
+    let count = ids.len();
+    drop(ids);
+    drop(masked);
     let mut project = false;
     let mut decoded = 0;
+    // Keep spans bounded even for large files. Entity admission is independent
+    // and uncached. Reject the entire source if any worker refuses a record.
+    let mut spans = Vec::new();
+    let check = |spans: &[(usize, usize)]| -> Result<(), IfcLoadError> {
+        let init = || ifc_lite_core::EntityDecoder::new(content);
+        #[cfg(not(target_arch = "wasm32"))]
+        if spans.len() >= 8192 {
+            use rayon::prelude::*;
+            return ifc_lite_processing::run_on_geometry_pool(|| {
+                spans
+                    .par_iter()
+                    .with_min_len(1024)
+                    .try_for_each_init(init, |d, &(a, b)| {
+                        d.decode_at_uncached(a, b).map(|_| ()).map_err(|_| fail())
+                    })
+            })
+            .map_err(|_| fail())?;
+        }
+        let decoder = init();
+        for &(start, end) in spans {
+            decoder.decode_at_uncached(start, end).map_err(|_| fail())?;
+            #[cfg(test)]
+            if decoder.get_cached(1).is_some() {
+                RETAINED.with(|n| n.set(n.get() + 1));
+            }
+        }
+        Ok(())
+    };
     while let Some((_, kind, start, end)) = scanner.next_entity() {
-        decoder.decode_at_uncached(start, end).map_err(|_| fail())?;
-        #[cfg(test)]
-        if decoder.get_cached(1).is_some() {
-            RETAINED.with(|n| n.set(n.get() + 1));
+        spans.push((start, end));
+        if spans.len() == 65536 {
+            check(&spans)?;
+            spans.clear();
         }
         decoded += 1;
         project |= kind.eq_ignore_ascii_case("IFCPROJECT");
     }
-    if !project || decoded != ids.len() {
+    check(&spans)?;
+    if !project || decoded != count {
         return Err(fail());
     }
     Ok(content)
@@ -190,4 +226,25 @@ fn admission_does_not_retain_decoded_records() {
     RETAINED.with(|n| n.set(0));
     check_step_envelope(include_bytes!("../tests/fixtures/two-walls.ifc")).unwrap();
     assert_eq!(RETAINED.with(|n| n.get()), 0);
+}
+
+#[test]
+fn large_admission_checks_every_chunk_and_rejects_duplicate_ids() {
+    use std::fmt::Write;
+    let mut source = String::from("ISO-10303-21;HEADER;FILE_SCHEMA(('IFC4'));ENDSEC;DATA;#1=IFCPROJECT('0000000000000000000001',$,'demo',$,$,$,$,$,$);");
+    for id in 2..=65537 {
+        writeln!(source, "#{id}=IFCCARTESIANPOINT((1.,2.,3.));").unwrap();
+    }
+    source.push_str("ENDSEC;END-ISO-10303-21;");
+    check_step_envelope(source.as_bytes()).unwrap();
+    assert!(check_step_envelope(source.replace("#65537=", "#2=").as_bytes()).is_err());
+    assert!(check_step_envelope(
+        source
+            .replace(
+                "#65537=IFCCARTESIANPOINT((1.,2.,3.))",
+                "#65537=IFCCARTESIANPOINT((@))"
+            )
+            .as_bytes()
+    )
+    .is_err());
 }

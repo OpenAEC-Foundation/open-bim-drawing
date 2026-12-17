@@ -22,7 +22,7 @@ impl Default for VisibilityLimits {
             triangles: 1_048_576,
             references: 16_777_216,
             queries: 16_777_216,
-            tests: 67_108_864,
+            tests: 134_217_728,
         }
     }
 }

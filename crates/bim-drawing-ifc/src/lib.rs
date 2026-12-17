@@ -76,7 +76,7 @@ pub struct IfcGeometryQuality {
 #[derive(Debug)]
 pub struct PreparedIfc {
     pub(crate) geometry_quality: IfcGeometryQuality,
-    pub(crate) orientations: Vec<Option<[[f64; 3]; 3]>>,
+    pub(crate) source_geometry: Vec<Option<feature_orientation::SourceGeometry>>,
     pub(crate) features: std::sync::OnceLock<Vec<Option<features::GeometryFeature>>>,
     pub(crate) meshes: Vec<IfcMesh>,
     pub(crate) objects: Vec<IfcObjectMetadata>,
@@ -125,12 +125,18 @@ pub struct IfcLoadReport {
     pub diagnostics: Vec<IfcDiagnostic>,
 }
 mod admission;
+mod csg_scope;
 mod plan;
 pub use plan::*;
+mod faceted_source;
 mod features;
 mod load;
 mod storeys;
-pub use load::{load_ifc, load_ifc_with_csg_policy, load_ifc_with_policy};
+pub use load::{
+    ifc_source_revision, load_ifc, load_ifc_for_continuity, load_ifc_with_csg_policy,
+    load_ifc_with_policy,
+};
+pub use storeys::{read_ifc_reference_metadata, IfcReferenceMetadata};
 #[cfg(test)]
 mod contour_evaluation;
 #[cfg(test)]

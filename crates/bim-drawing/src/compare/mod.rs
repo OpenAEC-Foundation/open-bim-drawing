@@ -2,6 +2,8 @@
 //! dimension semantics or physical source-feature identity are inferred here.
 mod features;
 mod match_lines;
+mod points;
+pub use points::*;
 mod types;
 mod validate;
 pub use features::*;
