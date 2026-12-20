@@ -87,7 +87,8 @@ pub fn read_semantics(
     let mut projects = vec![];
     let mut scanner = EntityScanner::new(content);
     while let Some((id, kind, start, end)) = scanner.next_entity() {
-        if !schema.is_subtype_of(kind, "IFCROOT")
+        let declared_root = schema.is_subtype_of(kind, "IFCROOT");
+        if !declared_root
             && !(request.relationships
                 && (kind.eq_ignore_ascii_case("IFCRELSPACEBOUNDARY1STLEVEL")
                     || kind.eq_ignore_ascii_case("IFCRELSPACEBOUNDARY2NDLEVEL")))
@@ -98,13 +99,18 @@ pub fn read_semantics(
             .decoder
             .decode_at_uncached(start, end)
             .map_err(|_| error("ifc.invalid_step", "Invalid source record"))?;
+        if let Some(links) = &mut links {
+            links.record(&e, request.relationship_limit.unwrap_or(usize::MAX))?;
+        }
+        // Keep unsupported relationship variants for diagnostics only. Opting
+        // in must never change which declared roots participate in identity.
+        if !declared_root {
+            continue;
+        }
         if let Some(gid) = e.get_string(0).and_then(global_id) {
             if !seen.insert(gid.clone()) {
                 src.duplicates.insert(gid);
             }
-        }
-        if let Some(links) = &mut links {
-            links.record(&e, request.relationship_limit.unwrap_or(usize::MAX))?;
         }
         hierarchy.record(kind, &e);
         definitions.record(&e);

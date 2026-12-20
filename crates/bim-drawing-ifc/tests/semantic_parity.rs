@@ -198,16 +198,23 @@ fn source_queries_across_schemas() {
 }
 #[test]
 fn combined_projection() {
-    let m = support::load(IFC.as_bytes());
+    let with_boundary=IFC.replace("ENDSEC;\nEND-ISO-10303-21;", "#26=IFCRELSPACEBOUNDARY('0000000000000000000026',$,$,$,#24,#14,$,.PHYSICAL.,.INTERNAL.);\nENDSEC;\nEND-ISO-10303-21;");
+    let m = support::load(with_boundary.as_bytes());
     let before = project(&m, ProjectionProfile::Current, GeometrySelection::All).0;
     let i = read_semantics(
-        IFC.as_bytes(),
+        with_boundary.as_bytes(),
         &source(),
         &SemanticRequest::default().with_relationships(),
     )
     .unwrap();
-    assert_eq!(i.relationship_counts().unwrap().boundaries, 0);
+    assert_eq!(i.relationship_counts().unwrap().boundaries, 1);
     let wall_key = &i.elements(StoreyScope::All).unwrap()[0].identity.key;
+    assert_eq!(
+        i.boundaries_for_element(wall_key).unwrap()[0]
+            .space
+            .step_id(),
+        24
+    );
     assert!(i.openings(wall_key).unwrap().is_empty());
     let after = project(&m, ProjectionProfile::Current, GeometrySelection::All).0;
     support::equivalent(&before, &after).unwrap();

@@ -40,7 +40,10 @@ fn two_sides_one_wall() {
         .boundaries_for_element(forward[2].element.as_ref().unwrap())
         .unwrap()[1];
     assert!(ext.external_space);
-    assert_eq!(idx.boundaries(&ext.space).unwrap(), [ext.clone()]);
+    assert_eq!(
+        idx.boundaries(&ext.space).unwrap(),
+        std::slice::from_ref(ext)
+    );
     assert!(matches!(
         idx.boundaries(wall(&idx)),
         Err(QueryError::WrongRecord)
@@ -102,4 +105,45 @@ fn schema_optional_reference() {
         unsupported.boundaries(room(&unsupported)),
         Err(QueryError::Incomplete)
     ));
+}
+#[test]
+fn unsupported_relationship_does_not_change_space_identity() {
+    let s = B
+        .replace("'IFC4'", "'IFC2X3'")
+        .replace("0000000000000000000031", "0000000000000000000015");
+    let without = index(&s);
+    let with = read(&s);
+    let identity = |idx: &SemanticIndex| idx.spaces(StoreyScope::All).unwrap()[0].identity.status;
+    assert_eq!(identity(&without), IdentityStatus::Unique);
+    assert_eq!(identity(&with), identity(&without));
+    assert!(matches!(
+        with.boundaries(room(&with)),
+        Err(QueryError::Incomplete)
+    ));
+}
+#[test]
+fn a_link_to_a_broken_corresponding_boundary_is_incomplete() {
+    let s = B.replace("#26,#21,$", "#26,#999,$");
+    let i = read(&s);
+    assert!(matches!(
+        i.boundaries(room(&i)),
+        Err(QueryError::Incomplete)
+    ));
+    assert!(matches!(
+        i.boundaries_for_element(&i.elements(StoreyScope::All).unwrap()[1].identity.key),
+        Err(QueryError::Incomplete)
+    ));
+}
+#[test]
+fn wrapped_boundary_enums_are_invalid() {
+    for s in [
+        B.replace(".PHYSICAL.", "IFCLABEL(.PHYSICAL.)"),
+        B.replace(".INTERNAL.", "IFCLABEL(.INTERNAL.)"),
+    ] {
+        let i = read(&s);
+        assert!(matches!(
+            i.boundaries(room(&i)),
+            Err(QueryError::Incomplete)
+        ));
+    }
 }

@@ -123,8 +123,17 @@ struct Reader<'a, 'b> {
     elements: &'a [ElementRecord],
     rows: &'a BTreeMap<u32, DecodedEntity>,
     decoder: &'a mut EntityDecoder<'b>,
+    endpoints: BTreeMap<u32, Option<ifc_lite_core::IfcType>>,
 }
 impl Reader<'_, '_> {
+    // Cache even failed lookups. A malformed endpoint may be referenced
+    // repeatedly and may be ineligible for IFClite's normal entity cache.
+    fn endpoint(&mut self, id: u32) -> Option<&ifc_lite_core::IfcType> {
+        self.endpoints
+            .entry(id)
+            .or_insert_with(|| self.decoder.decode_by_id(id).ok().map(|e| e.ifc_type))
+            .as_ref()
+    }
     fn read(&mut self, e: &DecodedEntity) -> Result<BoundaryRecord, &'static str> {
         use ifc_lite_core::IfcType::*;
         let schema = self.schema;
@@ -138,11 +147,7 @@ impl Reader<'_, '_> {
         };
         let reference = |name| reference(schema, e, name);
         let space = reference("RelatingSpace")?.ok_or("Missing space")?;
-        let spatial = self
-            .decoder
-            .decode_by_id(space)
-            .map_err(|_| "Dangling space")?;
-        let kind = spatial.ifc_type.as_str();
+        let kind = self.endpoint(space).ok_or("Dangling space")?.as_str();
         let external_space = schema != SchemaVersion::Ifc2x3
             && schema.is_subtype_of(kind, "IFCEXTERNALSPATIALELEMENT");
         if !external_space && !schema.is_subtype_of(kind, "IFCSPACE") {
@@ -154,21 +159,22 @@ impl Reader<'_, '_> {
         }
         let geometry = reference("ConnectionGeometry")?;
         if let Some(id) = geometry {
-            let g = self
-                .decoder
-                .decode_by_id(id)
-                .map_err(|_| "Dangling connection geometry")?;
-            if !schema.is_subtype_of(g.ifc_type.as_str(), "IFCCONNECTIONGEOMETRY") {
+            let g = self.endpoint(id).ok_or("Dangling connection geometry")?;
+            if !schema.is_subtype_of(g.as_str(), "IFCCONNECTIONGEOMETRY") {
                 return Err("Invalid connection geometry");
             }
         }
-        let physical = match e.get_enum(7) {
+        let flag = |slot| match e.get(slot) {
+            Some(Attr::Enum(s)) => Some(s.as_str()),
+            _ => None,
+        };
+        let physical = match flag(7) {
             Some("PHYSICAL") => BoundaryPhysical::Physical,
             Some("VIRTUAL") => BoundaryPhysical::Virtual,
             Some("NOTDEFINED") => BoundaryPhysical::NotDefined,
             _ => return Err("Invalid physical boundary flag"),
         };
-        let side = match e.get_enum(8) {
+        let side = match flag(8) {
             Some("INTERNAL") => BoundarySide::Internal,
             Some("EXTERNAL") => BoundarySide::External,
             Some("EXTERNAL_EARTH") if schema != SchemaVersion::Ifc2x3 => {
@@ -238,14 +244,41 @@ impl Boundaries {
             elements,
             rows,
             decoder,
+            endpoints: BTreeMap::new(),
         };
-        let mut out = Self::default();
+        let mut checked = BTreeMap::new();
+        let mut dependents = BTreeMap::<u32, Vec<u32>>::new();
+        let mut damaged = vec![];
         for e in rows.values() {
             let record = if bad.contains(&e.id) {
                 Err("Cyclic or dangling boundary parent")
             } else {
                 reader.read(e)
             };
+            match &record {
+                Ok(r) => {
+                    for link in [&r.parent, &r.corresponding].into_iter().flatten() {
+                        dependents.entry(link.step_id).or_default().push(e.id);
+                    }
+                }
+                Err(_) => damaged.push(e.id),
+            }
+            checked.insert(e.id, record);
+        }
+        // A reciprocal corresponding pair is valid. Only propagate damage,
+        // visiting each affected link once, including long parent chains.
+        while let Some(id) = damaged.pop() {
+            for child in dependents.remove(&id).unwrap_or_default() {
+                if let Some(value) = checked.get_mut(&child) {
+                    if value.is_ok() {
+                        *value = Err("Incomplete referenced boundary");
+                        damaged.push(child);
+                    }
+                }
+            }
+        }
+        let mut out = Self::default();
+        for (id, record) in checked {
             match record {
                 Ok(r) => {
                     if let Some(k) = &r.element {
@@ -254,6 +287,7 @@ impl Boundaries {
                     out.spaces.push(r.space.step_id, r);
                 }
                 Err(message) => {
+                    let e = &rows[&id];
                     out.spaces.incomplete.extend(e.get_ref(4));
                     out.elements.incomplete.extend(e.get_ref(5));
                     diagnostics.push(IfcDiagnostic {
