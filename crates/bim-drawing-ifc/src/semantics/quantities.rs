@@ -26,8 +26,30 @@ pub(super) fn read_set(
         return Some(vec![]);
     }
     let rows = decode_quantity_records(decoder, set, None, QuantityDecodeMode::AuthoredAnalysis)?;
-    if rows.rejected_members != 0 || set.get_refs(5)?.len() != rows.records.len() {
+    let members = set.get(5)?.as_list()?;
+    if members.len() != rows.records.len() + rows.rejected_members {
         return None;
+    }
+    if rows.rejected_members != 0 {
+        // IFClite returns only simple quantities. Unrelated named complex
+        // quantities cannot change either requested value.
+        let parsed = rows
+            .records
+            .iter()
+            .map(|r| r.id)
+            .collect::<std::collections::HashSet<_>>();
+        for member in members {
+            let id = member.as_entity_ref()?;
+            if parsed.contains(&id) {
+                continue;
+            }
+            let q = decoder.decode_by_id(id).ok()?;
+            if q.ifc_type != ifc_lite_core::IfcType::IfcPhysicalComplexQuantity
+                || matches!(q.get_string(0)?, "" | "NetFloorArea" | "GrossFloorArea")
+            {
+                return None;
+            }
+        }
     }
     let mut out = vec![];
     for row in rows.records {

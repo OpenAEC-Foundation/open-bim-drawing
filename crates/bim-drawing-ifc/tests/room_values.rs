@@ -134,3 +134,36 @@ fn conflicting_area_units_and_unrelated_properties() {
     );
     assert!(matches!(values(&idx, 0).gross, Resolution::Invalid(_)));
 }
+#[test]
+fn verify_unit_components() {
+    for prefix in [".BOGUS.", "'MILLI'", "*"] {
+        let i = index(&ROOMS.replace(".MILLI.", prefix));
+        assert!(matches!(values(&i, 0).net, Resolution::Invalid(_)));
+        assert_eq!(
+            i.spaces(StoreyScope::All).unwrap()[2].placement,
+            Placement::Invalid
+        );
+    }
+    let converted=ROOMS.replace("#7=IFCSIUNIT(*,.AREAUNIT.,.MILLI.,.SQUARE_METRE.);",
+ "#7=IFCCONVERSIONBASEDUNIT(#81,.AREAUNIT.,'sq ft',#80);\n#80=IFCMEASUREWITHUNIT(IFCAREAMEASURE(0.09290304),#5);\n#81=IFCDIMENSIONALEXPONENTS(2,0,0,0,0,0,0);").replace("12500000.","10.");
+    let v = values(&index(&converted), 0);
+    assert!((v.net.value().unwrap().square_metres.unwrap() - 0.9290304).abs() < 1e-8);
+    for text in [
+        converted.replace("IFCAREAMEASURE", "IFCLENGTHMEASURE"),
+        converted.replace("),#5);", "),#4);"),
+        converted.replace("),#5);", "),#7);"),
+    ] {
+        assert!(matches!(
+            values(&index(&text), 0).net,
+            Resolution::Invalid(_)
+        ));
+    }
+}
+#[test]
+fn unrelated_complex_quantity() {
+    let s=ROOMS.replace("#30,#31","#30,#31,#98").replace("#31=","#98=IFCPHYSICALCOMPLEXQUANTITY('Other',$,(#97),'part',$,$);\n#97=IFCQUANTITYLENGTH('Height',$,$,10.,$);\n#31=");
+    assert_eq!(
+        values(&index(&s), 0).net.value().unwrap().square_metres,
+        Some(12.5)
+    );
+}

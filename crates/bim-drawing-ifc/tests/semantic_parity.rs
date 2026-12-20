@@ -170,7 +170,23 @@ fn source_queries_across_schemas() {
                 .replace(",15.,$)", ",15.)")
                 .replace("Qto_SpaceBaseQuantities", "BaseQuantities");
         }
-        let idx = index(&text);
+        let idx = read_semantics(
+            text.as_bytes(),
+            &source(),
+            &SemanticRequest::default().with_property("Pset_WallCommon", "IsExternal"),
+        )
+        .unwrap();
+        let walls = idx.elements(StoreyScope::All).unwrap();
+        let flags = walls
+            .iter()
+            .map(|w| {
+                idx.property(&w.identity.key, "Pset_WallCommon", "IsExternal")
+                    .unwrap()
+                    .value()
+                    .and_then(PropertyValue::boolean)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(flags, [Some(false), Some(true), None]);
         drop(text);
         let rooms = idx.spaces(StoreyScope::All).unwrap();
         assert_eq!(rooms.len(), 3);

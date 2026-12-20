@@ -102,12 +102,14 @@ impl SemanticIndex {
 }
 
 #[cfg(test)]
-thread_local! {static SEMANTIC_READS:std::cell::Cell<usize>=const{std::cell::Cell::new(0)};}
+thread_local! {
+    static SEMANTIC_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn no_geometry() {
+    fn independent_geometry_and_semantic_reads() {
         let id = PersistentId {
             scheme: "test".into(),
             value: "source".into(),

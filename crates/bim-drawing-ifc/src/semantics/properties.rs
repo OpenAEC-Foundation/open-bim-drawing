@@ -178,7 +178,8 @@ impl Definitions {
                         super::quantities::read_set(&set, decoder, units)
                     }
                     IfcType::IfcPropertySet => read_set(&set, decoder, &mut reader, request, units),
-                    _ => Some(vec![]),
+                    other if other.is_subtype_of(IfcType::IfcPropertySetDefinition) => Some(vec![]),
+                    _ => None,
                 });
             match rows {
                 Some(v) if !v.is_empty() => {
@@ -356,14 +357,18 @@ fn read_set(
             _ => Scalar::Invalid,
         };
         let explicit = leaf.get_ref(3);
-        let kind = ifc_lite_core::measure_unit(ty);
-        let resolved = match kind {
-            Some(ifc_lite_core::MeasureUnit::Typed { unit_type, .. }) => {
-                unit(decoder, units, explicit, unit_type)
-            }
+        let malformed = !matches!(leaf.get(3), Some(Attr::EntityRef(_) | Attr::Null));
+        let kind = match ifc_lite_core::measure_unit(ty) {
+            Some(ifc_lite_core::MeasureUnit::Typed { unit_type, .. }) => Some(unit_type),
+            Some(ifc_lite_core::MeasureUnit::Monetary) => Some("MONETARYUNIT"),
             _ => None,
         };
-        let invalid = matches!(raw, Scalar::Invalid) || (explicit.is_some() && resolved.is_none());
+        let resolved = kind
+            .filter(|_| !malformed)
+            .and_then(|kind| unit(decoder, units, explicit, kind));
+        let invalid = matches!(raw, Scalar::Invalid)
+            || malformed
+            || ((explicit.is_some() || kind.is_some()) && resolved.is_none());
         out.push(Fact {
             is_quantity: false,
             set: set_name.into(),

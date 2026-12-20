@@ -52,11 +52,15 @@ fn main() -> Result<(), String> {
         gross += usize::from(values.gross.value().is_some());
         numbered += usize::from(values.number.is_some());
     }
+    let total = if net.is_empty() || net.len() != rows.len() {
+        "unavailable".to_owned()
+    } else {
+        format!("{:.6}", net.iter().sum::<f64>())
+    };
     println!(
-        "spaces={} mapped_numbers={numbered} net={} gross={gross} total_net_m2={:.6}",
+        "spaces={} mapped_numbers={numbered} net={} gross={gross} total_net_m2={total}",
         rows.len(),
-        net.len(),
-        net.iter().sum::<f64>()
+        net.len()
     );
     let mut walls = [0; 3];
     let mut doors = 0;
@@ -79,7 +83,7 @@ fn main() -> Result<(), String> {
         }
     }
     println!(
-        "walls exterior={} interior={} unknown={} doors={doors} windows={windows}",
+        "walls IsExternal=true:{} false:{} unknown:{} doors={doors} windows={windows}",
         walls[0], walls[1], walls[2]
     );
     let counts = || {
