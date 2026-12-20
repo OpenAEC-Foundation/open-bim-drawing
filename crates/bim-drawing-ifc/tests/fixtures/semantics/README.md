@@ -5,3 +5,5 @@ Original synthetic IFC4 for semantic tests. Two rooms without geometry (#15 and 
 In rooms-revised.ifc room #15 is now #115, renamed to Study with 14 m² net, same GlobalId. #47 intentionally has no wall classification.
 
 In room-solid.ifc a space spans the whole 4 m wall and rises above it. At a 1.2 m cut the wall alone must supply the interval from x = −2 to +2 at y = 0.1 m. Schema variants exercise reader slots only and are not validation examples.
+
+In boundaries.ifc, #23 and #24 name opposite rooms at a common wall. #31 is virtual. #32 and #33 are corresponding second-level records, one on an external spatial element. Only #32 supplies connection geometry. Synthetic controls test data extraction only.

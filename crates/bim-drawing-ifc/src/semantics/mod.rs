@@ -3,7 +3,10 @@
 use crate::{IfcDiagnostic, IfcLoadError, IfcSourceDescriptor, PreparedIfc};
 use bim_drawing::output::PersistentId;
 use std::sync::Arc;
+mod boundaries;
 mod properties;
+mod relationships;
+pub use boundaries::{BoundaryLevel, BoundaryPhysical, BoundaryRecord, BoundarySide};
 mod quantities;
 mod rooms;
 pub use properties::{ElementRecord, Evidence, PropertyValue, Resolution, Scalar, Unit};
@@ -19,6 +22,7 @@ use units::{unit, DeclaredUnits};
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct SemanticRequest {
+    relationships: bool,
     properties: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
 }
 
@@ -83,6 +87,7 @@ pub struct SemanticIndex {
     request: SemanticRequest,
     elements: Vec<ElementRecord>,
     definitions: properties::Definitions,
+    relationships: Option<relationships::Relationships>,
 }
 impl SemanticIndex {
     pub fn source_revision(&self) -> &str {

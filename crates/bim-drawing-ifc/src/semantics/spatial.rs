@@ -34,6 +34,8 @@ pub enum QueryError {
     ForeignSource,
     WrongRecord,
     NotRequested,
+    /// A damaged relationship prevents a complete answer for this key.
+    Incomplete,
 }
 impl SemanticIndex {
     pub(super) fn check_key(&self, key: &RecordKey) -> Result<u32, QueryError> {

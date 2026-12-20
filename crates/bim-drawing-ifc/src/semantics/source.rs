@@ -83,10 +83,15 @@ pub fn read_semantics(
     let mut hierarchy = spatial::Hierarchy::default();
     let mut definitions = properties::Definitions::default();
     let mut element_rows = BTreeMap::new();
+    let mut links = request.relationships.then(relationships::RawLinks::default);
     let mut projects = vec![];
     let mut scanner = EntityScanner::new(content);
     while let Some((id, kind, start, end)) = scanner.next_entity() {
-        if !schema.is_subtype_of(kind, "IFCROOT") {
+        if !schema.is_subtype_of(kind, "IFCROOT")
+            && !(request.relationships
+                && (kind.eq_ignore_ascii_case("IFCRELSPACEBOUNDARY1STLEVEL")
+                    || kind.eq_ignore_ascii_case("IFCRELSPACEBOUNDARY2NDLEVEL")))
+        {
             continue;
         }
         let e = src
@@ -97,6 +102,9 @@ pub fn read_semantics(
             if !seen.insert(gid.clone()) {
                 src.duplicates.insert(gid);
             }
+        }
+        if let Some(links) = &mut links {
+            links.record(&e);
         }
         hierarchy.record(kind, &e);
         definitions.record(&e);
@@ -158,7 +166,7 @@ pub fn read_semantics(
             name: text(e, 2),
         });
     }
-    let elements = element_rows
+    let elements: Vec<_> = element_rows
         .into_values()
         .map(|(ifc_type, e)| ElementRecord {
             identity: src.identity(&e),
@@ -174,7 +182,18 @@ pub fn read_semantics(
         content.len(),
         &mut src.diagnostics,
     );
+    let relationships = links.map(|links| relationships::Relationships {
+        boundaries: boundaries::Boundaries::build(
+            schema,
+            &scope,
+            &elements,
+            &links.boundaries,
+            &mut src.decoder,
+            &mut src.diagnostics,
+        ),
+    });
     Ok(SemanticIndex {
+        relationships,
         request: request.clone(),
         elements,
         definitions,
