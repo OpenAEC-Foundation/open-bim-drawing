@@ -1,6 +1,7 @@
 //! Reusable IFC preparation, separate from the format-independent projection core.
 use bim_drawing::output::PersistentId;
 mod feature_orientation;
+pub mod semantics;
 
 #[derive(Clone, Debug)]
 pub struct IfcSourceDescriptor {

@@ -1,0 +1,110 @@
+//! Opt-in facts from an admitted IFC source, independent of geometry and view settings.
+//! Keep the index for queries across views. Rebuild on source revision changes.
+use crate::{IfcDiagnostic, IfcLoadError, IfcSourceDescriptor, PreparedIfc};
+use bim_drawing::output::PersistentId;
+use std::sync::Arc;
+mod source;
+pub use source::read_semantics;
+
+#[derive(Clone, Debug, Default)]
+#[non_exhaustive]
+pub struct SemanticRequest {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Scope {
+    source: PersistentId,
+    frame: PersistentId,
+    revision: String,
+}
+/// A STEP reference scoped to the exact file and source instance. Never a reload key.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RecordKey {
+    scope: Arc<Scope>,
+    step_id: u32,
+}
+impl RecordKey {
+    pub fn step_id(&self) -> u32 {
+        self.step_id
+    }
+    pub fn source_revision(&self) -> &str {
+        &self.scope.revision
+    }
+    pub fn source(&self) -> &PersistentId {
+        &self.scope.source
+    }
+    pub fn coordinate_system(&self) -> &PersistentId {
+        &self.scope.frame
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdentityStatus {
+    Unique,
+    Missing,
+    Invalid,
+    Duplicate,
+}
+#[derive(Clone, Debug)]
+pub struct RecordIdentity {
+    pub key: RecordKey,
+    pub raw_global_id: Option<String>,
+    pub status: IdentityStatus,
+}
+impl RecordIdentity {
+    /// Unique within the source. A consumer must still verify source and instance on reload.
+    pub fn unique_global_id(&self) -> Option<&str> {
+        self.raw_global_id
+            .as_deref()
+            .filter(|_| self.status == IdentityStatus::Unique)
+    }
+}
+#[derive(Debug)]
+pub struct StoreyRecord {
+    pub identity: RecordIdentity,
+    pub name: Option<String>,
+}
+#[derive(Debug)]
+pub struct SemanticIndex {
+    scope: Arc<Scope>,
+    diagnostics: Vec<IfcDiagnostic>,
+    storeys: Vec<StoreyRecord>,
+}
+impl SemanticIndex {
+    pub fn source_revision(&self) -> &str {
+        &self.scope.revision
+    }
+    pub fn matches(&self, model: &PreparedIfc) -> bool {
+        self.scope.source == model.source.identity
+            && self.scope.frame == model.source.coordinate_system
+            && self.scope.revision == model.source_revision()
+    }
+    pub fn diagnostics(&self) -> &[IfcDiagnostic] {
+        &self.diagnostics
+    }
+    pub fn storeys(&self) -> &[StoreyRecord] {
+        &self.storeys
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn no_geometry() {
+        let id = PersistentId {
+            scheme: "test".into(),
+            value: "source".into(),
+        };
+        let source = IfcSourceDescriptor {
+            identity: id.clone(),
+            coordinate_system: id,
+        };
+        let before = crate::BACKEND_PASSES.with(|v| v.get());
+        read_semantics(
+            include_bytes!("../../tests/fixtures/semantics/rooms.ifc"),
+            &source,
+            &SemanticRequest::default(),
+        )
+        .unwrap();
+        assert_eq!(before, crate::BACKEND_PASSES.with(|v| v.get()));
+    }
+}
