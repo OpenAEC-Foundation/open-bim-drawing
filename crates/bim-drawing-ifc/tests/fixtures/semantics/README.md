@@ -3,3 +3,5 @@ Original synthetic IFC4 for semantic tests. Two rooms without geometry (#15 and 
 #16 is nested in #15 on storey #12. #25 has the same LongName on storey #19 with a rotated parent and translation (1, 2, 3) m. Both storeys must be queryable even without usable placement.
 
 In rooms-revised.ifc room #15 is now #115, renamed to Study with 14 m² net, same GlobalId. #47 intentionally has no wall classification.
+
+In room-solid.ifc a space spans the whole 4 m wall and rises above it. At a 1.2 m cut the wall alone must supply the interval from x = −2 to +2 at y = 0.1 m. Schema variants exercise reader slots only and are not validation examples.

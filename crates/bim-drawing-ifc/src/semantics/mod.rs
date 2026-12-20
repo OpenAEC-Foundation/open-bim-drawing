@@ -11,8 +11,10 @@ pub use quantities::AreaValue;
 pub use rooms::{AreaField, NumberMapping, RoomMapping, RoomValues};
 mod source;
 mod spatial;
+mod units;
 pub use source::read_semantics;
 pub use spatial::{Membership, Placement, QueryError, SpaceRecord, StoreyScope};
+use units::{unit, DeclaredUnits};
 
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
@@ -100,6 +102,8 @@ impl SemanticIndex {
 }
 
 #[cfg(test)]
+thread_local! {static SEMANTIC_READS:std::cell::Cell<usize>=const{std::cell::Cell::new(0)};}
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
@@ -112,6 +116,7 @@ mod tests {
             identity: id.clone(),
             coordinate_system: id,
         };
+        let reads = SEMANTIC_READS.get();
         let before = crate::BACKEND_PASSES.with(|v| v.get());
         read_semantics(
             include_bytes!("../../tests/fixtures/semantics/rooms.ifc"),
@@ -120,5 +125,24 @@ mod tests {
         )
         .unwrap();
         assert_eq!(before, crate::BACKEND_PASSES.with(|v| v.get()));
+        assert_eq!(SEMANTIC_READS.get(), reads + 1);
+        let m = crate::load_ifc(
+            include_bytes!("../../tests/fixtures/semantics/room-solid.ifc"),
+            &crate::IfcLoadOptions {
+                source,
+                profile: crate::IfcPreparationProfile::OcsCompatibleV1,
+            },
+        )
+        .unwrap()
+        .model;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let p = m.preview_index().unwrap();
+            for h in [1.2, 1.21] {
+                p.sketch(h, 1.5).unwrap();
+            }
+        }
+        drop(m);
+        assert_eq!(SEMANTIC_READS.get(), reads + 1);
     }
 }

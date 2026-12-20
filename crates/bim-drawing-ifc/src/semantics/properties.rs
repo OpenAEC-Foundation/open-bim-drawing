@@ -1,7 +1,7 @@
 //! Resolve explicitly requested values. Decode a shared set once and retain links
 //! rather than copying all of its values into each occurrence.
 use super::*;
-use ifc_lite_core::{AttributeValue as Attr, DecodedEntity, EntityDecoder, IfcType, ProjectUnits};
+use ifc_lite_core::{AttributeValue as Attr, DecodedEntity, EntityDecoder, IfcType};
 use ifc_lite_processing::data_model::property::{PropertyDecoder, PropertyScope};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -105,7 +105,20 @@ pub(super) struct Definitions {
     types: BTreeMap<u32, BTreeSet<u32>>,
     from_type: BTreeMap<u32, Vec<u32>>,
     values: BTreeMap<u32, Vec<Fact>>,
-    broken: BTreeSet<u32>,
+    broken: BTreeMap<u32, Option<(bool, String)>>,
+}
+#[derive(Debug)]
+pub(super) enum Domain<'a> {
+    Quantity,
+    Property(&'a str),
+}
+impl Domain<'_> {
+    fn accepts(&self, quantity: bool, set: &str) -> bool {
+        match self {
+            Self::Quantity => quantity,
+            Self::Property(wanted) => !quantity && *wanted == set,
+        }
+    }
 }
 impl Definitions {
     pub fn record(&mut self, e: &DecodedEntity) {
@@ -130,7 +143,7 @@ impl Definitions {
     pub fn read(
         &mut self,
         decoder: &mut EntityDecoder,
-        units: Option<&ProjectUnits>,
+        units: Option<&DeclaredUnits>,
         request: &SemanticRequest,
         input_len: usize,
         diagnostics: &mut Vec<IfcDiagnostic>,
@@ -172,7 +185,15 @@ impl Definitions {
                     self.values.insert(id, v);
                 }
                 None => {
-                    self.broken.insert(id);
+                    let field = decoder.decode_by_id(id).ok().and_then(|set| {
+                        let quantity = match set.ifc_type {
+                            IfcType::IfcPropertySet => false,
+                            IfcType::IfcElementQuantity => true,
+                            _ => return None,
+                        };
+                        Some((quantity, set.get_string(2)?.to_owned()))
+                    });
+                    self.broken.insert(id, field);
                     diagnostics.push(IfcDiagnostic {
                         code: "ifc.invalid_definition",
                         message: "Unreadable property or quantity set".into(),
@@ -186,7 +207,8 @@ impl Definitions {
     pub(super) fn resolve<T>(
         &self,
         key: &RecordKey,
-        select: impl Fn(&Fact) -> bool,
+        domain: Domain<'_>,
+        name: &str,
         build: impl Fn(&Fact, Evidence) -> T,
     ) -> Resolution<T> {
         let mut own = vec![];
@@ -200,14 +222,17 @@ impl Definitions {
             if !visited.insert((ty, set_id)) {
                 return;
             }
-            broken |=
-                (ty.is_none() || own.is_empty()) && (set_id == 0 || self.broken.contains(&set_id));
+            broken |= (ty.is_none() || own.is_empty())
+                && (set_id == 0
+                    || self.broken.get(&set_id).is_some_and(|field| {
+                        field.as_ref().is_none_or(|(q, s)| domain.accepts(*q, s))
+                    }));
             for f in self
                 .values
                 .get(&set_id)
                 .into_iter()
                 .flatten()
-                .filter(|f| select(f))
+                .filter(|f| f.name == name && domain.accepts(f.is_quantity, &f.set))
             {
                 if ty.is_none() || own.is_empty() {
                     invalid |= f.invalid;
@@ -266,34 +291,12 @@ impl Definitions {
     }
 }
 
-pub(super) fn unit(
-    decoder: &mut EntityDecoder,
-    units: Option<&ProjectUnits>,
-    reference: Option<u32>,
-    kind: &str,
-) -> Option<Unit> {
-    let u = if let Some(id) = reference {
-        let (actual, u, _) = ifc_lite_core::resolve_unit_by_ref(decoder, id)?;
-        if actual.as_deref() != Some(kind) {
-            return None;
-        }
-        u
-    } else {
-        units?.resolved_for_unit_type(kind)?.clone()
-    };
-    (u.si_scale.is_finite() && u.si_scale > 0.).then_some(Unit {
-        explicit_id: reference,
-        symbol: u.symbol,
-        si_scale: u.si_scale,
-    })
-}
-
 fn read_set(
     set: &DecodedEntity,
     decoder: &mut EntityDecoder,
     reader: &mut PropertyDecoder,
     request: &SemanticRequest,
-    units: Option<&ProjectUnits>,
+    units: Option<&DeclaredUnits>,
 ) -> Option<Vec<Fact>> {
     let mut out = vec![];
     let Some(set_name) = set.get_string(2) else {
@@ -409,15 +412,15 @@ impl SemanticIndex {
         {
             return Err(QueryError::NotRequested);
         }
-        Ok(self.definitions.resolve(
-            key,
-            |f| !f.is_quantity && f.set == set && f.name == name,
-            |f, evidence| PropertyValue {
-                evidence,
-                ifc_type: f.ifc_type.clone(),
-                raw: f.raw.clone(),
-                unit: f.unit.clone(),
-            },
-        ))
+        Ok(self
+            .definitions
+            .resolve(key, Domain::Property(set), name, |f, evidence| {
+                PropertyValue {
+                    evidence,
+                    ifc_type: f.ifc_type.clone(),
+                    raw: f.raw.clone(),
+                    unit: f.unit.clone(),
+                }
+            }))
     }
 }

@@ -1,5 +1,5 @@
 use super::*;
-use ifc_lite_core::{DecodedEntity, EntityDecoder, ProjectUnits};
+use ifc_lite_core::{DecodedEntity, EntityDecoder};
 use std::collections::{BTreeMap, HashSet};
 #[derive(Clone, Debug)]
 pub enum StoreyScope {
@@ -132,7 +132,7 @@ impl Hierarchy {
 pub(super) fn placement(
     e: &DecodedEntity,
     decoder: &mut EntityDecoder,
-    units: Option<&ProjectUnits>,
+    units: Option<&DeclaredUnits>,
 ) -> Placement {
     use ifc_lite_geometry::placement::resolve_object_placement;
     let matrix = match resolve_object_placement(e, decoder) {
@@ -140,7 +140,7 @@ pub(super) fn placement(
         Ok(Some(m)) => m,
         Err(_) => return Placement::Invalid,
     };
-    let Some(unit) = units.and_then(|u| u.resolved_for_unit_type("LENGTHUNIT")) else {
+    let Some(unit) = units.and_then(|u| u.get("LENGTHUNIT")) else {
         return Placement::Invalid;
     };
     if unit.si_scale <= 0. {

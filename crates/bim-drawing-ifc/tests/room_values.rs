@@ -96,3 +96,41 @@ fn mapping_and_reload() {
     let bad = index(&ROOMS.replace("0000000000000000000016", "0000000000000000000015"));
     assert_eq!(values(&bad, 0).identity.unique_global_id(), None);
 }
+
+#[test]
+fn conflicting_area_units_and_unrelated_properties() {
+    for bad in [
+        ROOMS.replace("#4,#5", "#4,#5,#7"),
+        ROOMS.replace("AREAUNIT.,$,.SQUARE_METRE.", "AREAUNIT.,$,.METRE."),
+    ] {
+        let i = index(&bad);
+        let room = values(&i, 0);
+        assert!(matches!(room.gross, Resolution::Invalid(_)));
+        assert_eq!(room.net.value().unwrap().square_metres, Some(12.5));
+    }
+    let bad = ROOMS.replace(
+        "AREAUNIT.,.MILLI.,.SQUARE_METRE.",
+        "AREAUNIT.,.MILLI.,.METRE.",
+    );
+    assert!(matches!(
+        values(&index(&bad), 0).net,
+        Resolution::Invalid(_)
+    ));
+    let bad = ROOMS.replace("#30,#31", "#30,#999");
+    let idx = read_semantics(
+        bad.as_bytes(),
+        &source(),
+        &SemanticRequest::default().with_property("Identity Data", "Number"),
+    )
+    .unwrap();
+    let key = &idx.spaces(StoreyScope::All).unwrap()[0].identity.key;
+    assert_eq!(
+        idx.property(key, "Identity Data", "Number")
+            .unwrap()
+            .value()
+            .unwrap()
+            .text(),
+        Some("1 - Living room")
+    );
+    assert!(matches!(values(&idx, 0).gross, Resolution::Invalid(_)));
+}

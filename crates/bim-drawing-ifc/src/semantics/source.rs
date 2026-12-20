@@ -52,6 +52,8 @@ pub fn read_semantics(
     source: &IfcSourceDescriptor,
     request: &SemanticRequest,
 ) -> Result<SemanticIndex, IfcLoadError> {
+    #[cfg(test)]
+    SEMANTIC_READS.set(SEMANTIC_READS.get() + 1);
     if [&source.identity, &source.coordinate_system]
         .iter()
         .any(|id| id.scheme.is_empty() || id.value.is_empty())
@@ -113,7 +115,7 @@ pub fn read_semantics(
     drop(seen);
     let mut storeys = vec![];
     let units = match projects.as_slice() {
-        [id] => Some(ifc_lite_core::ProjectUnits::resolve(&mut src.decoder, *id)),
+        [id] => DeclaredUnits::read(&mut src.decoder, *id),
         _ => {
             src.diagnostics.push(IfcDiagnostic {
                 code: "ifc.unresolved_project_units",

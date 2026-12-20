@@ -1,9 +1,9 @@
 //! Only authored floor areas. A length unit cannot stand in for an area unit.
 use super::{
-    properties::{unit, Fact},
+    properties::{Domain, Fact},
     *,
 };
-use ifc_lite_core::{DecodedEntity, EntityDecoder, ProjectUnits};
+use ifc_lite_core::{DecodedEntity, EntityDecoder};
 use ifc_lite_processing::data_model::quantity::{decode_quantity_records, QuantityDecodeMode};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -17,7 +17,7 @@ pub struct AreaValue {
 pub(super) fn read_set(
     set: &DecodedEntity,
     decoder: &mut EntityDecoder,
-    units: Option<&ProjectUnits>,
+    units: Option<&DeclaredUnits>,
 ) -> Option<Vec<Fact>> {
     if !matches!(
         set.get_string(2),
@@ -60,10 +60,8 @@ pub(super) fn read_set(
 }
 impl SemanticIndex {
     pub(super) fn area(&self, key: &RecordKey, name: &str) -> Resolution<AreaValue> {
-        self.definitions.resolve(
-            key,
-            |f| f.is_quantity && f.name == name,
-            |f, evidence| {
+        self.definitions
+            .resolve(key, Domain::Quantity, name, |f, evidence| {
                 let Scalar::Real(raw) = f.raw else {
                     unreachable!("quantity facts carry numeric values")
                 };
@@ -77,7 +75,6 @@ impl SemanticIndex {
                         .filter(|_| !f.invalid)
                         .map(|u| raw * u.si_scale),
                 }
-            },
-        )
+            })
     }
 }
