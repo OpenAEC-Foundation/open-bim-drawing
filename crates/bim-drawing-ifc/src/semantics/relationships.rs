@@ -12,6 +12,7 @@ impl SemanticRequest {
 }
 #[derive(Default)]
 pub(super) struct RawLinks {
+    pub openings: Vec<DecodedEntity>,
     pub boundaries: BTreeMap<u32, DecodedEntity>,
 }
 impl RawLinks {
@@ -21,6 +22,7 @@ impl RawLinks {
             IfcRelSpaceBoundary | IfcRelSpaceBoundary1stLevel | IfcRelSpaceBoundary2ndLevel => {
                 self.boundaries.insert(e.id, e.clone());
             }
+            IfcRelVoidsElement | IfcRelFillsElement => self.openings.push(e.clone()),
             _ => {}
         }
     }
@@ -28,6 +30,7 @@ impl RawLinks {
 
 #[derive(Debug, Default)]
 pub(super) struct Relationships {
+    pub openings: Groups<OpeningRecord>,
     pub boundaries: boundaries::Boundaries,
 }
 

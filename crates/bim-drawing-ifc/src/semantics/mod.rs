@@ -4,6 +4,8 @@ use crate::{IfcDiagnostic, IfcLoadError, IfcSourceDescriptor, PreparedIfc};
 use bim_drawing::output::PersistentId;
 use std::sync::Arc;
 mod boundaries;
+mod openings;
+pub use openings::{FillingRecord, OpeningRecord};
 mod properties;
 mod relationships;
 pub use boundaries::{BoundaryLevel, BoundaryPhysical, BoundaryRecord, BoundarySide};

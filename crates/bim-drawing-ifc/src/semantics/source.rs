@@ -183,6 +183,13 @@ pub fn read_semantics(
         &mut src.diagnostics,
     );
     let relationships = links.map(|links| relationships::Relationships {
+        openings: openings::build(
+            schema,
+            &scope,
+            &elements,
+            &links.openings,
+            &mut src.diagnostics,
+        ),
         boundaries: boundaries::Boundaries::build(
             schema,
             &scope,
