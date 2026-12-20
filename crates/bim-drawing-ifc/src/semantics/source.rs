@@ -50,7 +50,7 @@ impl Source<'_> {
 pub fn read_semantics(
     bytes: &[u8],
     source: &IfcSourceDescriptor,
-    _request: &SemanticRequest,
+    request: &SemanticRequest,
 ) -> Result<SemanticIndex, IfcLoadError> {
     if [&source.identity, &source.coordinate_system]
         .iter()
@@ -79,6 +79,8 @@ pub fn read_semantics(
     let mut seen = HashSet::new();
     let mut records = BTreeMap::new();
     let mut hierarchy = spatial::Hierarchy::default();
+    let mut definitions = properties::Definitions::default();
+    let mut element_rows = BTreeMap::new();
     let mut projects = vec![];
     let mut scanner = EntityScanner::new(content);
     while let Some((id, kind, start, end)) = scanner.next_entity() {
@@ -95,6 +97,11 @@ pub fn read_semantics(
             }
         }
         hierarchy.record(kind, &e);
+        definitions.record(&e);
+        if schema.is_subtype_of(kind, "IFCELEMENT") {
+            element_rows.insert(id, (kind.to_ascii_uppercase(), e));
+            continue;
+        }
         if kind.eq_ignore_ascii_case("IFCPROJECT") {
             projects.push(id);
         }
@@ -142,7 +149,26 @@ pub fn read_semantics(
             name: text(e, 2),
         });
     }
+    let elements = element_rows
+        .into_values()
+        .map(|(ifc_type, e)| ElementRecord {
+            identity: src.identity(&e),
+            name: text(&e, 2),
+            ifc_type,
+            membership: hierarchy.membership(e.id, &scope),
+        })
+        .collect();
+    definitions.read(
+        &mut src.decoder,
+        units.as_ref(),
+        request,
+        content.len(),
+        &mut src.diagnostics,
+    );
     Ok(SemanticIndex {
+        request: request.clone(),
+        elements,
+        definitions,
         scope,
         storeys,
         spaces,

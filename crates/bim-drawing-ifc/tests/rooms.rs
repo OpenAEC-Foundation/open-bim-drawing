@@ -45,7 +45,7 @@ fn damaged_membership_and_placement() {
         &ROOMS
             .replace("#11,(#12)", "#11,(#12,#19)")
             .replace("#19,(#25)", "#11,(#19)")
-            .replace("(#20,#21),#12", "(#20,#21,#25),#12"),
+            .replace("(#20,#21,#47),#12", "(#20,#21,#47,#25),#12"),
     );
     assert_eq!(
         fallback

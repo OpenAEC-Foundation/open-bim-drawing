@@ -3,6 +3,8 @@
 use crate::{IfcDiagnostic, IfcLoadError, IfcSourceDescriptor, PreparedIfc};
 use bim_drawing::output::PersistentId;
 use std::sync::Arc;
+mod properties;
+pub use properties::{ElementRecord, Evidence, PropertyValue, Resolution, Scalar, Unit};
 mod source;
 mod spatial;
 pub use source::read_semantics;
@@ -10,7 +12,9 @@ pub use spatial::{Membership, Placement, QueryError, SpaceRecord, StoreyScope};
 
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
-pub struct SemanticRequest {}
+pub struct SemanticRequest {
+    properties: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Scope {
@@ -70,6 +74,9 @@ pub struct SemanticIndex {
     diagnostics: Vec<IfcDiagnostic>,
     storeys: Vec<StoreyRecord>,
     spaces: Vec<SpaceRecord>,
+    request: SemanticRequest,
+    elements: Vec<ElementRecord>,
+    definitions: properties::Definitions,
 }
 impl SemanticIndex {
     pub fn source_revision(&self) -> &str {
