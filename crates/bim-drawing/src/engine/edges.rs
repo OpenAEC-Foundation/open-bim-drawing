@@ -3,6 +3,7 @@
 // Modified 2026-12-07 with opt-in object/declared-partition adjacency for V3.
 // LGPL-3.0-or-later; see docs/provenance/first-floor-plan-slice.md.
 use super::*;
+pub(super) mod compact;
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) fn at([a, b]: [[f64; 3]; 2], t: f64) -> [f64; 3] {
     std::array::from_fn(|k| a[k] + t * (b[k] - a[k]))
@@ -55,7 +56,7 @@ pub(super) fn feature_edges_policy(
     per_object: bool,
     current: bool,
 ) -> Result<(StageOutput, BTreeSet<usize>), ProjectionFailure> {
-    let mut incomplete = BTreeSet::new();
+    let mut findings = Findings::default();
     let mut invalid_edges = BTreeSet::new();
     let mut occurrences = BTreeMap::new();
     for i in 0..r.input.scene.batch_count() {
@@ -86,42 +87,13 @@ pub(super) fn feature_edges_policy(
             f.batches.push(i);
         }
     }
-    let snap = r.input.options.tolerances.edge_snap_metres;
-    // Keep the grid anchored in the external frame while using local magnitudes.
-    // A common integer grid offset is irrelevant to adjacency. Half-up ties
-    // commute with that offset, unlike rounding relative to the moving camera.
-    let scene_origin = r.input.scene.frame().origin_metres;
-    let view_origin = r.input.view.frame.origin_metres;
-    let phase = std::array::from_fn::<_, 3, _>(|k| {
-        ((scene_origin[k] % snap) / snap + (view_origin[k] % snap) / snap).rem_euclid(1.)
-    });
-    let key = |p: [f64; 3]| {
-        let delta = [p[0], p[1], -p[2]];
-        std::array::from_fn(|k| (delta[k] / snap + phase[k] + 0.5).floor() as i64)
-    };
+    let key = vertex_key(r);
     let mut map: BTreeMap<(AdjacencyScope, [i64; 3], [i64; 3]), Edge> = BTreeMap::new();
     let mut diagnostics = vec![];
     for Face { c, batches, scope } in occurrences.into_values() {
-        let lo = c.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
-        let hi = c.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
-        if hi < 0. || lo > r.input.view.depth_metres {
+        let Some((n, len)) = face_normal(r, c)? else {
             continue;
-        }
-        let u = std::array::from_fn::<_, 3, _>(|k| c[1][k] - c[0][k]);
-        let v = std::array::from_fn::<_, 3, _>(|k| c[2][k] - c[0][k]);
-        let n = [
-            u[1] * v[2] - u[2] * v[1],
-            u[2] * v[0] - u[0] * v[2],
-            u[0] * v[1] - u[1] * v[0],
-        ];
-        let len = n.iter().map(|v| v * v).sum::<f64>().sqrt();
-        if !len.is_finite() {
-            return Err(failure(
-                r,
-                "input.nonfinite_geometry",
-                "Normal calculation overflow",
-            ));
-        }
+        };
         if len <= 1e-12 {
             if current {
                 for k in 0..3 {
@@ -132,7 +104,7 @@ pub(super) fn feature_edges_policy(
             }
             if current {
                 if let Some((object, _)) = scope {
-                    incomplete.insert(object);
+                    findings.incomplete.insert(object);
                 }
             }
             diagnostics.push(Diagnostic {
@@ -149,49 +121,142 @@ pub(super) fn feature_edges_policy(
             let (a, b) = (c[k], c[(k + 1) % 3]);
             let (ka, kb) = (key(a), key(b));
             let id = if ka <= kb { (ka, kb) } else { (kb, ka) };
-            let e = map.entry((scope, id.0, id.1)).or_insert_with(|| Edge {
-                ends: [a, b],
-                normal: n,
-                faces: 0,
-                sharp: false,
-                silhouette: false,
-                collision: ka == kb,
-                first_direction: ka <= kb,
-                ambiguous_winding: false,
-                batches: vec![],
-            });
-            if e.faces > 0 && e.first_direction == (ka <= kb) {
-                e.ambiguous_winding = true;
-            }
-            if current && e.faces > 0 {
-                let other = if e.first_direction == (ka <= kb) {
-                    [a, b]
-                } else {
-                    [b, a]
-                };
-                e.collision |=
-                    (0..2).any(|i| (0..3).any(|k| (e.ends[i][k] - other[i][k]).abs() > 1e-10));
-                let facing = |v: f64| {
-                    if v > 1e-10 {
-                        1
-                    } else if v < -1e-10 {
-                        -1
-                    } else {
-                        0
-                    }
-                };
-                e.silhouette |= facing(e.normal[2]) != facing(n[2]);
-            }
-            e.faces += 1;
-            e.sharp |= (0..3).map(|k| e.normal[k] * n[k]).sum::<f64>()
-                < r.input.options.tolerances.crease_angle_radians.cos();
+            let e = map
+                .entry((scope, id.0, id.1))
+                .or_insert_with(|| Edge::new([a, b], n, ka == kb, ka <= kb));
+            e.add(
+                [a, b],
+                n,
+                ka <= kb,
+                current,
+                r.input.options.tolerances.crease_angle_radians.cos(),
+            );
             e.batches.extend(&batches);
         }
     }
     let mut segments = vec![];
     for ((scope, ka, kb), e) in map {
+        if let Some((ends, kind)) = findings.classify(
+            r,
+            tables,
+            scope,
+            &e,
+            invalid_edges.contains(&(scope, ka, kb)),
+            current,
+        ) {
+            segments.push(attributed(r, tables, ends, kind, e.batches));
+        }
+    }
+    finish(tables, segments, diagnostics, findings)
+}
+
+type Triangle = [[f64; 3]; 3];
+type Endpoints = [[f64; 3]; 2];
+type VertexKey = [i64; 3];
+
+fn vertex_key(r: &ProjectionRequest<'_>) -> impl Fn([f64; 3]) -> VertexKey {
+    let snap = r.input.options.tolerances.edge_snap_metres;
+    // Keep the grid anchored in the external frame while using local magnitudes.
+    // A common integer grid offset is irrelevant to adjacency. Half-up ties
+    // commute with that offset, unlike rounding relative to the moving camera.
+    let scene_origin = r.input.scene.frame().origin_metres;
+    let view_origin = r.input.view.frame.origin_metres;
+    let phase = std::array::from_fn::<_, 3, _>(|k| {
+        ((scene_origin[k] % snap) / snap + (view_origin[k] % snap) / snap).rem_euclid(1.)
+    });
+    move |p: [f64; 3]| {
+        let delta = [p[0], p[1], -p[2]];
+        std::array::from_fn(|k| (delta[k] / snap + phase[k] + 0.5).floor() as i64)
+    }
+}
+
+fn face_normal(
+    r: &ProjectionRequest<'_>,
+    c: Triangle,
+) -> Result<Option<([f64; 3], f64)>, ProjectionFailure> {
+    let lo = c.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+    let hi = c.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
+    if hi < 0. || lo > r.input.view.depth_metres {
+        return Ok(None);
+    }
+    let u = std::array::from_fn::<_, 3, _>(|k| c[1][k] - c[0][k]);
+    let v = std::array::from_fn::<_, 3, _>(|k| c[2][k] - c[0][k]);
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let len = n.iter().map(|v| v * v).sum::<f64>().sqrt();
+    if !len.is_finite() {
+        return Err(failure(
+            r,
+            "input.nonfinite_geometry",
+            "Normal calculation overflow",
+        ));
+    }
+
+    Ok(Some((n, len)))
+}
+
+impl Edge {
+    fn new([a, b]: Endpoints, n: [f64; 3], collision: bool, first_direction: bool) -> Self {
+        Edge {
+            ends: [a, b],
+            normal: n,
+            faces: 0,
+            sharp: false,
+            silhouette: false,
+            collision,
+            first_direction,
+            ambiguous_winding: false,
+            batches: vec![],
+        }
+    }
+    fn add(&mut self, [a, b]: Endpoints, n: [f64; 3], forward: bool, current: bool, crease: f64) {
+        if self.faces > 0 && self.first_direction == forward {
+            self.ambiguous_winding = true;
+        }
+        if current && self.faces > 0 {
+            let other = if self.first_direction == forward {
+                [a, b]
+            } else {
+                [b, a]
+            };
+            self.collision |=
+                (0..2).any(|i| (0..3).any(|k| (self.ends[i][k] - other[i][k]).abs() > 1e-10));
+            let facing = |v: f64| {
+                if v > 1e-10 {
+                    1
+                } else if v < -1e-10 {
+                    -1
+                } else {
+                    0
+                }
+            };
+            self.silhouette |= facing(self.normal[2]) != facing(n[2]);
+        }
+        self.faces += 1;
+        self.sharp |= (0..3).map(|k| self.normal[k] * n[k]).sum::<f64>() < crease;
+    }
+}
+
+#[derive(Default)]
+struct Findings {
+    incomplete: BTreeSet<usize>,
+    diagnostics: Vec<Diagnostic>,
+}
+impl Findings {
+    fn classify(
+        &mut self,
+        r: &ProjectionRequest<'_>,
+        tables: &source::SourceTables,
+        scope: AdjacencyScope,
+        e: &Edge,
+        invalid: bool,
+        current: bool,
+    ) -> Option<(Endpoints, DerivationKind)> {
         if e.faces > 2 || e.ambiguous_winding {
-            diagnostics.push(Diagnostic {
+            self.diagnostics.push(Diagnostic {
                 code: "derivation.ambiguous_topology".into(),
                 message: if e.faces > 2 {
                     "More than two incident faces; legacy face-count policy applied"
@@ -213,24 +278,19 @@ pub(super) fn feature_edges_policy(
                 },
             });
         }
-        let reliable = e.faces <= 2
-            && !e.ambiguous_winding
-            && !e.collision
-            && !invalid_edges.contains(&(scope, ka, kb));
+        let reliable = e.faces <= 2 && !e.ambiguous_winding && !e.collision && !invalid;
         if current && !reliable {
             if let Some((object, _)) = scope {
-                incomplete.insert(object);
+                self.incomplete.insert(object);
             }
         }
         let silhouette = current && reliable && e.faces == 2 && e.silhouette;
         if e.faces != 1 && !e.sharp && !silhouette {
-            continue;
+            return None;
         }
-        let Some(ends) = clip(e.ends, r.input.view.depth_metres) else {
-            continue;
-        };
+        let ends = clip(e.ends, r.input.view.depth_metres)?;
         if length(ends) <= r.input.options.tolerances.min_segment_metres {
-            continue;
+            return None;
         }
         let kind = if e.faces == 1 {
             DerivationKind::BoundaryEdge
@@ -239,15 +299,35 @@ pub(super) fn feature_edges_policy(
         } else {
             DerivationKind::SilhouetteEdge
         };
-        let mut contributors: Vec<_> = e
-            .batches
-            .into_iter()
-            .map(|i| tables.attribution(&r.input.scene.batch(BatchHandle(i)).unwrap(), kind))
-            .collect();
-        contributors.sort_by_key(|i| i.0);
-        contributors.dedup();
-        segments.push(RawSegment { ends, contributors });
+
+        Some((ends, kind))
     }
+}
+
+fn attributed(
+    r: &ProjectionRequest<'_>,
+    tables: &mut source::SourceTables,
+    ends: Endpoints,
+    kind: DerivationKind,
+    batches: Vec<usize>,
+) -> RawSegment {
+    let mut contributors: Vec<_> = batches
+        .into_iter()
+        .map(|i| tables.attribution(&r.input.scene.batch(BatchHandle(i)).unwrap(), kind))
+        .collect();
+    contributors.sort_by_key(|i| i.0);
+    contributors.dedup();
+    RawSegment { ends, contributors }
+}
+
+fn finish(
+    tables: &source::SourceTables,
+    segments: Vec<RawSegment>,
+    mut diagnostics: Vec<Diagnostic>,
+    findings: Findings,
+) -> Result<(StageOutput, BTreeSet<usize>), ProjectionFailure> {
+    diagnostics.extend(findings.diagnostics);
+    let incomplete = findings.incomplete;
     for &object in &incomplete {
         let o = &tables.objects[object];
         diagnostics.push(Diagnostic {

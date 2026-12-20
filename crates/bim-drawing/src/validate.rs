@@ -220,6 +220,22 @@ pub(crate) fn validate_profile(
                 "Participating object requires persistent identity",
             );
         }
+        // For an identity placement these bounds prove all the checks below:
+        // even a view-relative diagonal is < 3e8 m, or < 3e16 snap units.
+        // Layout, indices and finiteness were already checked for every mesh.
+        // Only scan a whole buffer for whole-mesh batches (avoid quadratic
+        // validation for many small ranges of a single shared mesh).
+        if profile == ProjectionProfile::Current
+            && b.triangles == (0..m.indices.len() / 3)
+            && p.metres_per_unit == 1.
+            && a == [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
+            && p.translation_metres == [0.; 3]
+            && o.tolerances.edge_snap_metres >= 1e-8
+            && v.frame.origin_metres.iter().all(|v| v.abs() < 1e8)
+            && matches!(m.positions, PositionBuffer::F32(q) if q.iter().all(|v| v.abs() < 1e8))
+        {
+            continue;
+        }
         for t in b.triangles.clone() {
             let mut relative = [[0.; 3]; 3];
             for (k, j) in m.indices[3 * t..3 * t + 3].iter().enumerate() {

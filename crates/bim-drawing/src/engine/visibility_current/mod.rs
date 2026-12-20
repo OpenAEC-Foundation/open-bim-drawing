@@ -46,10 +46,40 @@ fn visible_with_limits(
             evaluation: VisibilityEvaluation::NotNeeded,
         });
     }
-    let mut grid = TriangleGrid::build(r, &edges, limits)?;
-    let pixel = grid.record().sample_pixel_metres;
-    let mut segments = Vec::new();
-    let mut contributor_references = 0usize;
+
+    let index = TriangleGrid::build(r, &edges, limits)?;
+    let mut cursor = index.cursor();
+    let mut output = Fragments::default();
+    #[cfg(not(target_arch = "wasm32"))]
+    parallel::project(r, &edges, &index, &mut cursor, &mut output)?;
+    #[cfg(target_arch = "wasm32")]
+    trace(r, &edges, &mut cursor, &mut output)?;
+    Ok(visibility::VisibilityOutput {
+        stage: StageOutput {
+            segments: output.segments,
+            diagnostics: vec![],
+        },
+        evaluation: VisibilityEvaluation::TriangleGrid(cursor.record),
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod parallel;
+
+#[derive(Default)]
+struct Fragments {
+    segments: Vec<RawSegment>,
+    references: usize,
+}
+
+fn trace(
+    r: &ProjectionRequest<'_>,
+    edges: &[RawSegment],
+    grid: &mut grid::Cursor<'_>,
+    out: &mut Fragments,
+) -> Result<(), ProjectionFailure> {
+    let pixel = grid.record.sample_pixel_metres;
+    let limits = grid.limits;
     for edge in edges {
         let n = (length(edge.ends) / pixel * 1.5).ceil().max(1.);
         if !n.is_finite() || n > limits.line_steps as f64 {
@@ -60,20 +90,21 @@ fn visible_with_limits(
             ));
         }
         let n = n as usize;
-        let seen = |grid: &mut TriangleGrid, t: f64| -> Result<bool, ProjectionFailure> {
+        let seen = |grid: &mut grid::Cursor<'_>, t: f64| -> Result<bool, ProjectionFailure> {
             let p = edges::at(edge.ends, t);
             Ok(!grid.is_hidden(r, p)?)
         };
-        let mut was = seen(&mut grid, 0.)?;
+        let mut was = seen(grid, 0.)?;
         let mut start = 0.;
         let mut prev = 0.;
         let mut emit = |a: f64, b: f64| -> Result<(), ProjectionFailure> {
             let ends = [edges::at(edge.ends, a), edges::at(edge.ends, b)];
             if length(ends) > r.input.options.tolerances.min_segment_metres {
-                segments.try_reserve(1).map_err(|_| {
+                out.segments.try_reserve(1).map_err(|_| {
                     failure(r, "projection.resource_limit", "Fragment allocation failed")
                 })?;
-                contributor_references = contributor_references
+                out.references = out
+                    .references
                     .checked_add(edge.contributors.len())
                     .filter(|n| *n <= limits.references)
                     .ok_or_else(|| {
@@ -94,13 +125,13 @@ fn visible_with_limits(
                         )
                     })?;
                 contributors.extend_from_slice(&edge.contributors);
-                segments.push(RawSegment { ends, contributors });
+                out.segments.push(RawSegment { ends, contributors });
             }
             Ok(())
         };
         for k in 1..=n {
             let t = k as f64 / n as f64;
-            let now = seen(&mut grid, t)?;
+            let now = seen(grid, t)?;
             if now != was {
                 let (mut lo, mut hi) = (prev, t);
                 for _ in 0..8 {
@@ -108,7 +139,7 @@ fn visible_with_limits(
                         break;
                     }
                     let mid = (lo + hi) * 0.5;
-                    if seen(&mut grid, mid)? == was {
+                    if seen(grid, mid)? == was {
                         lo = mid;
                     } else {
                         hi = mid;
@@ -127,11 +158,5 @@ fn visible_with_limits(
             emit(start, 1.)?;
         }
     }
-    Ok(visibility::VisibilityOutput {
-        stage: StageOutput {
-            segments,
-            diagnostics: vec![],
-        },
-        evaluation: VisibilityEvaluation::TriangleGrid(grid.record()),
-    })
+    Ok(())
 }

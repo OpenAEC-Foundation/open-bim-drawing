@@ -7,7 +7,7 @@ pub(super) fn feature_edges(
     r: &ProjectionRequest<'_>,
     tables: &mut source::SourceTables,
 ) -> Result<CurrentEdgeOutput, ProjectionFailure> {
-    let (stage, incomplete_objects) = edges::feature_edges_policy(r, tables, true, true)?;
+    let (stage, incomplete_objects) = edges::compact::current(r, tables)?;
     Ok(CurrentEdgeOutput {
         stage,
         incomplete_objects,

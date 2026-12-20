@@ -425,7 +425,8 @@ fn remembered_occluder_must_cover_the_new_point_and_be_in_front() {
     let scene = surface(0.);
     let r = scene.request("local depth");
     let edges = [line([[0., 0., 2.], [1., 1., 2.]])];
-    let mut grid = TriangleGrid::build(&r, &edges, VisibilityLimits::default()).unwrap();
+    let index = TriangleGrid::build(&r, &edges, VisibilityLimits::default()).unwrap();
+    let mut grid = index.cursor();
     assert!(grid.is_hidden(&r, [0.8, 0.2, 2.]).unwrap());
     assert!(grid.is_hidden(&r, [0.8, 0.3, 2.]).unwrap());
     assert!(!grid.is_hidden(&r, [0.8, 0.3, 0.5]).unwrap());
@@ -438,7 +439,7 @@ fn remembered_occluder_must_cover_the_new_point_and_be_in_front() {
 fn adjacent_queries_recheck_depth_and_do_not_charge_a_miss_twice() {
     let scene = surface(2.);
     let r = scene.request("sloping plane");
-    let mut grid = TriangleGrid::build(
+    let index = TriangleGrid::build(
         &r,
         &[],
         VisibilityLimits {
@@ -447,6 +448,7 @@ fn adjacent_queries_recheck_depth_and_do_not_charge_a_miss_twice() {
         },
     )
     .unwrap();
+    let mut grid = index.cursor();
     // Two checks to find the second triangle, then one to prove it again.
     assert!(grid.is_hidden(&r, [0.2, 0.8, 2.]).unwrap());
     assert!(grid.is_hidden(&r, [0.3, 0.8, 2.]).unwrap());
@@ -463,7 +465,7 @@ fn adjacent_queries_recheck_depth_and_do_not_charge_a_miss_twice() {
 fn crossing_the_diagonal_finds_the_other_occluder_within_budget() {
     let scene = surface(0.);
     let r = scene.request("shared edge");
-    let mut grid = TriangleGrid::build(
+    let index = TriangleGrid::build(
         &r,
         &[],
         VisibilityLimits {
@@ -472,6 +474,7 @@ fn crossing_the_diagonal_finds_the_other_occluder_within_budget() {
         },
     )
     .unwrap();
+    let mut grid = index.cursor();
     assert!(grid.is_hidden(&r, [0.8, 0.2, 2.]).unwrap());
     assert!(grid.is_hidden(&r, [0.2, 0.8, 2.]).unwrap());
     assert_eq!(grid.record().triangle_tests, 3);
@@ -482,7 +485,7 @@ fn remembered_triangle_is_rechecked_across_tiles() {
     let mut scene = surface(0.);
     scene.options.visibility.long_side_pixels = 256;
     let r = scene.request("separate tiles");
-    let mut grid = TriangleGrid::build(
+    let index = TriangleGrid::build(
         &r,
         &[],
         VisibilityLimits {
@@ -491,8 +494,80 @@ fn remembered_triangle_is_rechecked_across_tiles() {
         },
     )
     .unwrap();
+    let mut grid = index.cursor();
     // The second triangle spans both tiles. Two checks, then one.
     assert!(grid.is_hidden(&r, [0.1, 0.9, 2.]).unwrap());
     assert!(grid.is_hidden(&r, [0.6, 0.9, 2.]).unwrap());
     assert_eq!(grid.record().triangle_tests, 3);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn ordered_parallel_trace_preserves_occluder_history_across_windows() {
+    let s = surface(0.25);
+    let r = s.request("ordered");
+    // A long hidden run crosses both chunk and window boundaries. Other
+    // chunks converge partway through and include refined visible fragments.
+    let edges: Vec<_> = (0..parallel::WINDOW + 1209)
+        .map(|i| {
+            if (700..8100).contains(&i) && i % 5 == 1 {
+                line([[-0.1, 0.65, 3.], [1.1, 0.65, 3.]])
+            } else if i % 19 == 0 {
+                line([[0.7, 0.1, 3.], [0.8, 0.1, 3.]])
+            } else {
+                line([[0.1, 0.7, 3.], [0.2, 0.7, 3.]])
+            }
+        })
+        .collect();
+    let index = TriangleGrid::build(&r, &edges, VisibilityLimits::default()).unwrap();
+    let mut serial = index.cursor();
+    let mut expected = Fragments::default();
+    trace(&r, &edges, &mut serial, &mut expected).unwrap();
+    let mut parallel = index.cursor();
+    let mut got = Fragments::default();
+    parallel::project(&r, &edges, &index, &mut parallel, &mut got).unwrap();
+    assert_eq!(
+        format!("{:?}", serial.record),
+        format!("{:?}", parallel.record)
+    );
+    assert_eq!(serial.last_occluder, parallel.last_occluder);
+    assert_eq!(serial.work_checks, parallel.work_checks);
+    assert_eq!(expected.references, got.references);
+    assert_eq!(expected.segments.len(), got.segments.len());
+    for (a, b) in expected.segments.iter().zip(got.segments) {
+        assert_eq!(a.ends, b.ends);
+        assert_eq!(a.contributors, b.contributors);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn exhausted_worker_share_retries_in_order_and_enforces_request_limit() {
+    let s = surface(0.);
+    let r = s.request("shares");
+    let run = |queries| {
+        let edges = (0..768)
+            .map(|_| line([[0., 0.3, 0.5], [1., 0.3, 0.5]]))
+            .collect();
+        visible_with_limits(
+            &r,
+            edges,
+            VisibilityLimits {
+                queries,
+                ..VisibilityLimits::default()
+            },
+        )
+    };
+    // Exactly 25 queries per line. A worker runs out of budget after
+    // 24 complete steps. Retrying them would exceed the request ceiling.
+    let ok = run(25 * 768).unwrap();
+    assert_eq!(ok.stage.segments.len(), 768);
+    let VisibilityEvaluation::TriangleGrid(rec) = ok.evaluation else {
+        panic!()
+    };
+    assert_eq!(rec.point_queries, 25 * 768);
+    let Err(f) = run(18_000) else {
+        panic!("budget bypassed")
+    };
+    assert_eq!(f.diagnostics[0].code, "projection.resource_limit");
 }
