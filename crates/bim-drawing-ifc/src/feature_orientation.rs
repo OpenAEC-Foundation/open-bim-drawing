@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 type Orientation = [[f64; 3]; 3];
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub(crate) struct SourceGeometry {
     pub orientation: Orientation,
     pub assembly_digest: Option<[u8; 32]>,
@@ -21,6 +22,7 @@ pub(crate) struct SourceGeometry {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub(crate) struct AuthoredSweep {
     pub bounds_metres: [[f64; 3]; 2],
     pub digest: [u8; 32],

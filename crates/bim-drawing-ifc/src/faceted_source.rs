@@ -2,6 +2,7 @@ use ifc_lite_core::{DecodedEntity, EntityDecoder, IfcType};
 use sha2::{Digest, Sha256};
 
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub(super) struct FacetedBody {
     pub digest: [u8; 32],
     pub bounds_metres: [[f64; 3]; 2],

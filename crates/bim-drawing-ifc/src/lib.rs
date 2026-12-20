@@ -1,6 +1,8 @@
 //! Reusable IFC preparation, separate from the format-independent projection core.
 use bim_drawing::output::PersistentId;
 mod feature_orientation;
+#[cfg(feature = "worker")]
+pub mod worker;
 
 #[derive(Clone, Debug)]
 pub struct IfcSourceDescriptor {
@@ -13,6 +15,7 @@ pub enum IfcPreparationProfile {
 }
 /// Whether reported CSG failures reject a load or retain returned meshes with warnings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum IfcCsgFailurePolicy {
     #[default]
     Reject,
@@ -48,6 +51,7 @@ pub struct IfcDiagnostic {
     pub object_step_id: Option<u32>,
 }
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct IfcStorey {
     pub step_id: u32,
     pub global_id: Option<String>,
@@ -55,11 +59,13 @@ pub struct IfcStorey {
     pub elevation_metres: f64,
 }
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Bounds3 {
     pub min_metres: [f64; 3],
     pub max_metres: [f64; 3],
 }
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct IfcObjectMetadata {
     pub step_id: u32,
     pub global_id: Option<String>,
@@ -67,6 +73,7 @@ pub struct IfcObjectMetadata {
     pub bounds_local_metres: Option<Bounds3>,
 }
 #[derive(Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct IfcGeometryQuality {
     /// False only when all reported preparation uncertainty is localized.
     pub unlocalized: bool,
@@ -89,6 +96,7 @@ pub struct PreparedIfc {
     pub(crate) ambiguous_global_ids: std::collections::BTreeSet<String>,
 }
 #[derive(Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub(crate) struct IfcMesh {
     pub object: usize,
     pub positions: Vec<f32>,

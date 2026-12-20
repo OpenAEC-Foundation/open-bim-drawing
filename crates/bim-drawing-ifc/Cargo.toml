@@ -5,7 +5,11 @@ edition = "2021"
 license = "LGPL-3.0-or-later"
 description = "Reusable IFC preparation and conservative selection for BIM drawings"
 
+[features]
+worker = ["dep:serde"]
+
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
 bim-drawing = { path = "../bim-drawing" }
 sha2 = "=0.11.1"
 ifc-lite-core = "=30.0.0"
