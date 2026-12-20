@@ -1,10 +1,38 @@
 use crate::{
-    admission::{check_step_envelope, error},
+    admission::{check_step_envelope_with_cancel, error},
     *,
 };
-use ifc_lite_processing::{process, ProcessingRequest};
+use ifc_lite_processing::{process, Batching, ProcessingRequest};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+
+/// One-way stop signal for a single IFC preparation. Clones share the signal.
+/// Use a fresh handle for the next file, even when reopening the same path.
+#[derive(Clone, Debug, Default)]
+pub struct IfcLoadCancellation(Arc<AtomicBool>);
+
+impl IfcLoadCancellation {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn check(&self) -> Result<(), IfcLoadError> {
+        if self.is_cancelled() {
+            Err(error("ifc.cancelled", "IFC preparation cancelled"))
+        } else {
+            Ok(())
+        }
+    }
+}
+
 pub(crate) fn validate_buffers(positions: &[f32], indices: &[u32]) -> Result<(), IfcLoadError> {
     if !positions.len().is_multiple_of(3)
         || !indices.len().is_multiple_of(3)
@@ -156,7 +184,7 @@ pub fn load_ifc_with_policy(
     options: &IfcLoadOptions,
     policies: IfcLoadPolicy,
 ) -> Result<IfcLoadReport, IfcLoadError> {
-    load_ifc_impl(bytes, options, policies, false)
+    load_ifc_impl(bytes, options, policies, false, None)
 }
 
 /// Load for point continuity and verify whether geometry loss or an incomplete
@@ -167,7 +195,19 @@ pub fn load_ifc_for_continuity(
     options: &IfcLoadOptions,
     policies: IfcLoadPolicy,
 ) -> Result<IfcLoadReport, IfcLoadError> {
-    load_ifc_impl(bytes, options, policies, true)
+    load_ifc_impl(bytes, options, policies, true, None)
+}
+
+/// As [`load_ifc_for_continuity`], with cooperative cancellation. IFClite
+/// checks between batches, not inside a product or its initial indexing.
+/// Discard partial batches: they cannot establish a geometry baseline.
+pub fn load_ifc_for_continuity_cancellable(
+    bytes: &[u8],
+    options: &IfcLoadOptions,
+    policies: IfcLoadPolicy,
+    cancel: &IfcLoadCancellation,
+) -> Result<IfcLoadReport, IfcLoadError> {
+    load_ifc_impl(bytes, options, policies, true, Some(cancel))
 }
 
 /// The source revision used by IFC projections, computed without meshing.
@@ -183,7 +223,11 @@ fn load_ifc_impl(
     options: &IfcLoadOptions,
     policies: IfcLoadPolicy,
     verify_scope: bool,
+    cancellation: Option<&IfcLoadCancellation>,
 ) -> Result<IfcLoadReport, IfcLoadError> {
+    let inactive = IfcLoadCancellation::default();
+    let cancel = cancellation.unwrap_or(&inactive);
+    cancel.check()?;
     let policy = policies.csg_failures;
     let source = &options.source;
     if [&source.identity, &source.coordinate_system]
@@ -192,13 +236,21 @@ fn load_ifc_impl(
     {
         return Err(error("ifc.invalid_source", "Empty source/frame identity"));
     }
-    let content = check_step_envelope(bytes)?;
-    let request = ProcessingRequest::full_pass().instancing(false);
+    let content = check_step_envelope_with_cancel(bytes, cancel)?;
+    let mut request = ProcessingRequest::full_pass().instancing(false);
+    if cancellation.is_some() {
+        // full_pass otherwise processes every product in a single batch.
+        request = request
+            .batching(Batching::new(64, 64))
+            .cancel(cancel.0.clone());
+    }
     #[cfg(test)]
     crate::BACKEND_PASSES.with(|n| n.set(n.get() + 1));
     let prepare = || {
+        cancel.check()?;
         let mut audit = crate::csg_scope::ScopeAudit::new(verify_scope);
         let result = process(content, &request, &mut audit);
+        cancel.check()?;
         validate_backend_with_csg_policy(
             result.metadata.length_unit_refused,
             &result.stats,
@@ -219,6 +271,7 @@ fn load_ifc_impl(
                 quality.unlocalized = false;
             }
         }
+        cancel.check()?;
         Ok((result, quality, audit, localized_loss))
     };
     #[cfg(not(target_arch = "wasm32"))]
@@ -275,7 +328,7 @@ fn load_ifc_impl(
         .copied()
         .unwrap_or(0.);
     let (project, storeys, ambiguous_global_ids, external_features) =
-        crate::storeys::read_project_and_storeys(content, scale, building_z);
+        crate::storeys::read_project_and_storeys(content, scale, building_z, cancel)?;
     if !ambiguous_global_ids.is_empty() {
         if policies.object_identity == IfcIdentityPolicy::RejectAmbiguous {
             return Err(error("ifc.invalid_source", "Duplicate GlobalId"));
@@ -291,6 +344,7 @@ fn load_ifc_impl(
     let index = std::sync::Arc::new(ifc_lite_core::decoder::build_entity_index(content));
     let mut decoder = ifc_lite_core::EntityDecoder::with_arc_index(content, index.clone());
     for mesh in result.meshes {
+        cancel.check()?;
         if matches!(
             mesh.ifc_type.to_ascii_uppercase().as_str(),
             "IFCSPACE"
@@ -368,6 +422,9 @@ fn load_ifc_impl(
     // ordered object table, regardless of the geometry pool's scheduling.
     let products: Vec<_> = objects.keys().copied().collect();
     let certify = |decoder: &mut ifc_lite_core::EntityDecoder<'_>, &id: &u32| {
+        if cancel.is_cancelled() {
+            return None;
+        }
         let product = decoder.decode_by_id(id).ok()?;
         let explicit_body = external_features
             .as_ref()
@@ -405,7 +462,9 @@ fn load_ifc_impl(
         .iter()
         .map(|id| certify(&mut decoder, id))
         .collect();
+    cancel.check()?;
     let revision = ifc_source_revision(bytes);
+    cancel.check()?;
     Ok(IfcLoadReport {
         model: PreparedIfc {
             geometry_quality,

@@ -284,3 +284,31 @@ fn actual_geometry_loss_is_distinguished_from_opening_statistics() {
         .iter()
         .all(|d| d.code == "ifc.geometry_diagnostics"));
 }
+
+#[test]
+fn cancelled_load_does_not_start_a_pass_or_poison_a_fresh_load() {
+    let source = bim_drawing::output::PersistentId {
+        scheme: "test".into(),
+        value: "cancellation".into(),
+    };
+    let options = IfcLoadOptions {
+        source: IfcSourceDescriptor {
+            identity: source.clone(),
+            coordinate_system: source,
+        },
+        profile: IfcPreparationProfile::OcsCompatibleV1,
+    };
+    let bytes = include_bytes!("../tests/fixtures/wall-with-opening.ifc");
+    let load = |token: &IfcLoadCancellation| {
+        load_ifc_for_continuity_cancellable(bytes, &options, IfcLoadPolicy::default(), token)
+    };
+    let cancelled = IfcLoadCancellation::default();
+    let worker = cancelled.clone();
+    cancelled.cancel();
+    let before = BACKEND_PASSES.with(|n| n.get());
+    assert_eq!(load(&worker).err().unwrap().code, "ifc.cancelled");
+    assert_eq!(BACKEND_PASSES.with(|n| n.get()), before);
+    let next = load(&IfcLoadCancellation::default()).unwrap();
+    assert_eq!(next.model.objects().len(), 2);
+    assert_eq!(next.model.source_revision(), ifc_source_revision(bytes));
+}

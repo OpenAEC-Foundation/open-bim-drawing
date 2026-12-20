@@ -146,8 +146,8 @@ mod features;
 mod load;
 mod storeys;
 pub use load::{
-    ifc_source_revision, load_ifc, load_ifc_for_continuity, load_ifc_with_csg_policy,
-    load_ifc_with_policy,
+    ifc_source_revision, load_ifc, load_ifc_for_continuity, load_ifc_for_continuity_cancellable,
+    load_ifc_with_csg_policy, load_ifc_with_policy, IfcLoadCancellation,
 };
 pub use storeys::{read_ifc_reference_metadata, IfcReferenceMetadata};
 #[cfg(test)]

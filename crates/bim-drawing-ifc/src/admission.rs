@@ -6,6 +6,13 @@ pub(crate) fn error(code: &'static str, message: impl Into<String>) -> IfcLoadEr
     }
 }
 pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
+    check_step_envelope_with_cancel(bytes, &crate::IfcLoadCancellation::default())
+}
+
+pub(crate) fn check_step_envelope_with_cancel<'a>(
+    bytes: &'a [u8],
+    cancel: &crate::IfcLoadCancellation,
+) -> Result<&'a [u8], IfcLoadError> {
     let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
     let content = bytes.trim_ascii();
     let fail = || {
@@ -17,6 +24,9 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
     let mut masked = content.to_vec();
     let mut i = 0;
     while i < masked.len() {
+        if i.is_multiple_of(65536) {
+            cancel.check()?;
+        }
         if content[i] == b'\'' {
             masked[i] = b' ';
             i += 1;
@@ -108,6 +118,7 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
     }
     let data = cursor;
     let end = loop {
+        cancel.check()?;
         let (start, record) = statement(text, &mut cursor).ok_or_else(fail)?;
         if record == "ENDSEC" {
             break start;
@@ -118,16 +129,19 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
         return Err(fail());
     }
     let mut level = 0i64;
-    for b in &masked[data..end] {
-        match b {
-            b'(' => level += 1,
-            b')' => {
-                level -= 1;
-                if level < 0 {
-                    return Err(fail());
+    for block in masked[data..end].chunks(65536) {
+        cancel.check()?;
+        for b in block {
+            match b {
+                b'(' => level += 1,
+                b')' => {
+                    level -= 1;
+                    if level < 0 {
+                        return Err(fail());
+                    }
                 }
+                _ => {}
             }
-            _ => {}
         }
     }
     if level != 0 || (!text[data..end].trim().is_empty() && !text[data..end].trim().ends_with(';'))
@@ -139,6 +153,7 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
     // DATA statements here instead of accepting a partially read model.
     let mut ids = Vec::new();
     for statement in text[data..end].split(';') {
+        cancel.check()?;
         let statement = statement.trim();
         if statement.is_empty() {
             continue;
@@ -165,6 +180,7 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
             return Err(fail());
         }
     }
+    cancel.check()?;
     ids.sort_unstable();
     if ids.windows(2).any(|pair| pair[0] == pair[1]) {
         return Err(fail());
@@ -178,6 +194,7 @@ pub(crate) fn check_step_envelope(bytes: &[u8]) -> Result<&[u8], IfcLoadError> {
     // and uncached. Reject the entire source if any worker refuses a record.
     let mut spans = Vec::new();
     let check = |spans: &[(usize, usize)]| -> Result<(), IfcLoadError> {
+        cancel.check()?;
         let init = || ifc_lite_core::EntityDecoder::new(content);
         #[cfg(not(target_arch = "wasm32"))]
         if spans.len() >= 8192 {
