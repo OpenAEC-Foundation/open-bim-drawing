@@ -14,16 +14,19 @@ pub(crate) fn global_id(value: &str) -> Option<String> {
     .then(|| value.to_owned())
 }
 
-pub(crate) fn read_project_and_storeys(
-    content: &[u8],
-    scale: f64,
-    building_z: f64,
-) -> (
+type ProjectAndStoreys = (
     Option<String>,
     Vec<IfcStorey>,
     BTreeSet<String>,
     Option<BTreeSet<u32>>,
-) {
+);
+
+pub(crate) fn read_project_and_storeys(
+    content: &[u8],
+    scale: f64,
+    building_z: f64,
+    cancel: &crate::IfcLoadCancellation,
+) -> Result<ProjectAndStoreys, crate::IfcLoadError> {
     let mut scanner = EntityScanner::new(content);
     let mut decoder = EntityDecoder::new(content);
     let mut storeys = Vec::new();
@@ -36,6 +39,7 @@ pub(crate) fn read_project_and_storeys(
     let mut seen_ids = std::collections::HashSet::new();
     let mut ambiguous_ids = std::collections::BTreeSet::new();
     while let Some((id, keyword, start, end)) = scanner.next_entity() {
+        cancel.check()?;
         // Identity is a property of the source, not its drawable mesh subset.
         // Include representation-free products, excluded openings, and all other
         // IfcRoot instances using the source schema's actual inheritance graph.
@@ -117,7 +121,7 @@ pub(crate) fn read_project_and_storeys(
     } else {
         None
     };
-    (project, storeys, ambiguous_ids, external_features)
+    Ok((project, storeys, ambiguous_ids, external_features))
 }
 
 /// Source details needed to rehydrate a previously accepted view. No new
