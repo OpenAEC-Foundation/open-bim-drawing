@@ -95,6 +95,19 @@ pub(crate) struct IfcMesh {
     pub indices: Vec<u32>,
 }
 impl PreparedIfc {
+    /// Optional transient index. Failure never prevents a full projection.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn preview_index(
+        &self,
+    ) -> Result<bim_drawing::preview::PlanIndex, bim_drawing::preview::Unavailable> {
+        bim_drawing::preview::PlanIndex::new(
+            self.meshes
+                .iter()
+                .map(|m| (m.positions.as_slice(), m.indices.as_slice())),
+            self.anchor,
+        )
+    }
+
     pub fn geometry_quality(&self) -> &IfcGeometryQuality {
         &self.geometry_quality
     }
