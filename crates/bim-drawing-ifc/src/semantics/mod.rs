@@ -9,6 +9,7 @@ pub use openings::{FillingRecord, OpeningRecord};
 mod properties;
 mod relationships;
 pub use boundaries::{BoundaryLevel, BoundaryPhysical, BoundaryRecord, BoundarySide};
+pub use relationships::{IncompleteLink, RelationshipCounts};
 mod quantities;
 mod rooms;
 pub use properties::{ElementRecord, Evidence, PropertyValue, Resolution, Scalar, Unit};
@@ -25,6 +26,7 @@ use units::{unit, DeclaredUnits};
 #[non_exhaustive]
 pub struct SemanticRequest {
     relationships: bool,
+    relationship_limit: Option<usize>,
     properties: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
 }
 

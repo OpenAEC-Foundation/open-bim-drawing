@@ -104,7 +104,7 @@ pub fn read_semantics(
             }
         }
         if let Some(links) = &mut links {
-            links.record(&e);
+            links.record(&e, request.relationship_limit.unwrap_or(usize::MAX))?;
         }
         hierarchy.record(kind, &e);
         definitions.record(&e);
@@ -183,6 +183,7 @@ pub fn read_semantics(
         &mut src.diagnostics,
     );
     let relationships = links.map(|links| relationships::Relationships {
+        counts: links.counts,
         openings: openings::build(
             schema,
             &scope,
@@ -198,6 +199,7 @@ pub fn read_semantics(
             &mut src.decoder,
             &mut src.diagnostics,
         ),
+        incomplete: links.incomplete(&scope, &src.diagnostics),
     });
     Ok(SemanticIndex {
         relationships,

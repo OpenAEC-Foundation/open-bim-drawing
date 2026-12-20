@@ -196,3 +196,20 @@ fn source_queries_across_schemas() {
         assert_eq!(v.net.value().unwrap().square_metres, Some(12.5));
     }
 }
+#[test]
+fn combined_projection() {
+    let m = support::load(IFC.as_bytes());
+    let before = project(&m, ProjectionProfile::Current, GeometrySelection::All).0;
+    let i = read_semantics(
+        IFC.as_bytes(),
+        &source(),
+        &SemanticRequest::default().with_relationships(),
+    )
+    .unwrap();
+    assert_eq!(i.relationship_counts().unwrap().boundaries, 0);
+    let wall_key = &i.elements(StoreyScope::All).unwrap()[0].identity.key;
+    assert!(i.openings(wall_key).unwrap().is_empty());
+    let after = project(&m, ProjectionProfile::Current, GeometrySelection::All).0;
+    support::equivalent(&before, &after).unwrap();
+    wall(&after.view);
+}

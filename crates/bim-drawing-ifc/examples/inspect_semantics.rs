@@ -18,6 +18,7 @@ fn main() -> Result<(), String> {
         coordinate_system: id,
     };
     let request = SemanticRequest::default()
+        .with_relationships()
         .with_property("Pset_WallCommon", "IsExternal")
         .with_property("Identity Data", "Number");
     let start = Instant::now();
@@ -86,6 +87,7 @@ fn main() -> Result<(), String> {
         "walls IsExternal=true:{} false:{} unknown:{} doors={doors} windows={windows}",
         walls[0], walls[1], walls[2]
     );
+    inspect_links(&index)?;
     let counts = || {
         index
             .storeys()
@@ -109,5 +111,59 @@ fn main() -> Result<(), String> {
         "spaces_per_storey={expected:?} unresolved={unresolved} 1000_storey_sweeps={:?}",
         start.elapsed()
     );
+    Ok(())
+}
+fn inspect_links(index: &SemanticIndex) -> Result<(), String> {
+    let counts = index.relationship_counts().map_err(|e| format!("{e:?}"))?;
+    println!(
+        "authored boundaries={} voids={} fills={}",
+        counts.boundaries, counts.voids, counts.fills
+    );
+    let mut filling_ids = std::collections::BTreeSet::new();
+    let mut hosts = 0;
+    let mut openings = 0;
+    let mut empty = 0;
+    let mut incomplete = 0;
+    let mut reverse = 0;
+    let mut geometry = 0;
+    let mut visited = std::collections::BTreeSet::new();
+    for element in index.elements(StoreyScope::All).unwrap() {
+        let key = &element.identity.key;
+        match index.boundaries_for_element(key) {
+            Ok(rows) => {
+                reverse += rows.len();
+                geometry += rows
+                    .iter()
+                    .filter(|r| r.connection_geometry.is_some())
+                    .count();
+            }
+            Err(QueryError::Incomplete) => incomplete += 1,
+            Err(e) => return Err(format!("boundary query {e:?}")),
+        }
+        match index.openings(key) {
+            Ok(rows) => {
+                hosts += usize::from(!rows.is_empty());
+                for opening in rows {
+                    if !visited.insert(opening.opening.step_id()) {
+                        continue;
+                    }
+                    openings += 1;
+                    empty += usize::from(opening.fillings.is_empty());
+                    filling_ids.extend(opening.fillings.iter().map(|f| f.relation.step_id()));
+                }
+            }
+            Err(QueryError::Incomplete) => incomplete += 1,
+            Err(e) => return Err(format!("opening query {e:?}")),
+        }
+    }
+    let mut forward = 0;
+    for space in index.spaces(StoreyScope::All).unwrap() {
+        match index.boundaries(&space.identity.key) {
+            Ok(rows) => forward += rows.len(),
+            Err(QueryError::Incomplete) => incomplete += 1,
+            Err(e) => return Err(format!("space query {e:?}")),
+        }
+    }
+    println!("room_boundaries={forward} element_boundaries={reverse} with_geometry={geometry} hosts={hosts} openings={openings} unfilled={empty} linked_fills={} incomplete_groups={incomplete}",filling_ids.len());
     Ok(())
 }
