@@ -4,7 +4,9 @@ use crate::{IfcDiagnostic, IfcLoadError, IfcSourceDescriptor, PreparedIfc};
 use bim_drawing::output::PersistentId;
 use std::sync::Arc;
 mod source;
+mod spatial;
 pub use source::read_semantics;
+pub use spatial::{Membership, Placement, QueryError, SpaceRecord, StoreyScope};
 
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
@@ -67,6 +69,7 @@ pub struct SemanticIndex {
     scope: Arc<Scope>,
     diagnostics: Vec<IfcDiagnostic>,
     storeys: Vec<StoreyRecord>,
+    spaces: Vec<SpaceRecord>,
 }
 impl SemanticIndex {
     pub fn source_revision(&self) -> &str {

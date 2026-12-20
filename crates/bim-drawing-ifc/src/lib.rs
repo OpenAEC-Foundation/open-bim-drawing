@@ -1,6 +1,7 @@
 //! Reusable IFC preparation, separate from the format-independent projection core.
 use bim_drawing::output::PersistentId;
 mod feature_orientation;
+/// Optional, revision-scoped IFC facts independent of plan and preview geometry.
 pub mod semantics;
 
 #[derive(Clone, Debug)]

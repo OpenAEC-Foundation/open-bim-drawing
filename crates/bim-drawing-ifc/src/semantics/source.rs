@@ -4,14 +4,12 @@ use crate::{
     ifc_source_revision,
     storeys::global_id,
 };
-use ifc_lite_core::{
-    decode_ifc_string, DecodedEntity, EntityDecoder, EntityScanner, SchemaVersion,
-};
+use ifc_lite_core::{DecodedEntity, EntityDecoder, EntityScanner, SchemaVersion};
 use std::collections::{BTreeMap, HashSet};
 
 pub(super) fn text(e: &DecodedEntity, at: usize) -> Option<String> {
     e.get_string(at)
-        .map(|s| decode_ifc_string(s).into())
+        .map(str::to_owned)
         .filter(|s: &String| !s.trim().is_empty())
 }
 
@@ -80,6 +78,8 @@ pub fn read_semantics(
     };
     let mut seen = HashSet::new();
     let mut records = BTreeMap::new();
+    let mut hierarchy = spatial::Hierarchy::default();
+    let mut projects = vec![];
     let mut scanner = EntityScanner::new(content);
     while let Some((id, kind, start, end)) = scanner.next_entity() {
         if !schema.is_subtype_of(kind, "IFCROOT") {
@@ -94,13 +94,49 @@ pub fn read_semantics(
                 src.duplicates.insert(gid);
             }
         }
-        if kind.eq_ignore_ascii_case("IFCBUILDINGSTOREY") {
+        hierarchy.record(kind, &e);
+        if kind.eq_ignore_ascii_case("IFCPROJECT") {
+            projects.push(id);
+        }
+        if kind.eq_ignore_ascii_case("IFCBUILDINGSTOREY") || schema.is_subtype_of(kind, "IFCSPACE")
+        {
             records.insert(id, e);
         }
     }
     drop(seen);
     let mut storeys = vec![];
+    let units = match projects.as_slice() {
+        [id] => Some(ifc_lite_core::ProjectUnits::resolve(&mut src.decoder, *id)),
+        _ => None,
+    };
+    let mut spaces = vec![];
     for e in records.values() {
+        if e.ifc_type != ifc_lite_core::IfcType::IfcBuildingStorey {
+            let membership = hierarchy.membership(e.id, &scope);
+            let placement = spatial::placement(e, &mut src.decoder, units.as_ref());
+            if placement == Placement::Invalid {
+                src.diagnostics.push(IfcDiagnostic {
+                    code: "ifc.invalid_placement",
+                    message: "Unresolved space placement or length units".into(),
+                    object_step_id: Some(e.id),
+                });
+            }
+            if !matches!(membership, Membership::Storey(_)) {
+                src.diagnostics.push(IfcDiagnostic {
+                    code: "ifc.unresolved_storey",
+                    message: format!("{membership:?}"),
+                    object_step_id: Some(e.id),
+                });
+            }
+            spaces.push(SpaceRecord {
+                identity: src.identity(e),
+                name: text(e, 2),
+                long_name: text(e, 7),
+                placement,
+                membership,
+            });
+            continue;
+        }
         storeys.push(StoreyRecord {
             identity: src.identity(e),
             name: text(e, 2),
@@ -109,6 +145,7 @@ pub fn read_semantics(
     Ok(SemanticIndex {
         scope,
         storeys,
+        spaces,
         diagnostics: src.diagnostics,
     })
 }
