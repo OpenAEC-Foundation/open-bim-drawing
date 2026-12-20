@@ -87,6 +87,7 @@ pub(super) struct Fact {
     pub raw: Scalar,
     pub unit: Option<Unit>,
     pub invalid: bool,
+    pub is_quantity: bool,
 }
 impl SemanticRequest {
     pub fn with_property(mut self, set: &str, name: &str) -> Self {
@@ -160,6 +161,9 @@ impl Definitions {
                 .decode_by_id(id)
                 .ok()
                 .and_then(|set| match set.ifc_type {
+                    IfcType::IfcElementQuantity => {
+                        super::quantities::read_set(&set, decoder, units)
+                    }
                     IfcType::IfcPropertySet => read_set(&set, decoder, &mut reader, request, units),
                     _ => Some(vec![]),
                 });
@@ -196,7 +200,8 @@ impl Definitions {
             if !visited.insert((ty, set_id)) {
                 return;
             }
-            broken |= set_id == 0 || self.broken.contains(&set_id);
+            broken |=
+                (ty.is_none() || own.is_empty()) && (set_id == 0 || self.broken.contains(&set_id));
             for f in self
                 .values
                 .get(&set_id)
@@ -308,6 +313,7 @@ fn read_set(
             leaves.push(leaf)
         } else {
             out.push(Fact {
+                is_quantity: false,
                 set: set_name.into(),
                 name: name.into(),
                 id,
@@ -356,6 +362,7 @@ fn read_set(
         };
         let invalid = matches!(raw, Scalar::Invalid) || (explicit.is_some() && resolved.is_none());
         out.push(Fact {
+            is_quantity: false,
             set: set_name.into(),
             name: row.name,
             id: leaf.id,
@@ -404,7 +411,7 @@ impl SemanticIndex {
         }
         Ok(self.definitions.resolve(
             key,
-            |f| f.set == set && f.name == name,
+            |f| !f.is_quantity && f.set == set && f.name == name,
             |f, evidence| PropertyValue {
                 evidence,
                 ifc_type: f.ifc_type.clone(),

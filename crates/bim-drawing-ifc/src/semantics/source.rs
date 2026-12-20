@@ -114,7 +114,14 @@ pub fn read_semantics(
     let mut storeys = vec![];
     let units = match projects.as_slice() {
         [id] => Some(ifc_lite_core::ProjectUnits::resolve(&mut src.decoder, *id)),
-        _ => None,
+        _ => {
+            src.diagnostics.push(IfcDiagnostic {
+                code: "ifc.unresolved_project_units",
+                message: "Project units require exactly one project".into(),
+                object_step_id: None,
+            });
+            None
+        }
     };
     let mut spaces = vec![];
     for e in records.values() {
