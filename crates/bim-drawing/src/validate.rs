@@ -36,15 +36,14 @@ pub(crate) fn validate_profile(
     let v = r.input.view;
     let o = r.input.options;
     let err = |code, msg| Err(failure(r, code, msg));
-    if r.evidence != EvidenceMode::None
-        || v.crop.is_some()
-        || v.frame.right != [1., 0., 0.]
-        || v.frame.up != [0., 1., 0.]
-        || v.frame.forward != [0., 0., -1.]
-    {
+    let plan = v.frame.right == [1., 0., 0.]
+        && v.frame.up == [0., 1., 0.]
+        && v.frame.forward == [0., 0., -1.];
+    let vertical = profile == ProjectionProfile::Current && v.frame.is_vertical();
+    if r.evidence != EvidenceMode::None || v.crop.is_some() || !(plan || vertical) {
         return err(
             "input.unsupported_request",
-            "Only downward plans without crop or retained evidence are supported",
+            "Unsupported frame, crop or retained evidence for this projection profile",
         );
     }
     if !id(r.context.result_id)
@@ -240,8 +239,7 @@ pub(crate) fn validate_profile(
             let mut relative = [[0.; 3]; 3];
             for (k, j) in m.indices[3 * t..3 * t + 3].iter().enumerate() {
                 let q = placed(&m, p, *j as usize);
-                let view_point =
-                    std::array::from_fn::<_, 3, _>(|k| q[k] - v.frame.origin_metres[k]);
+                let view_point = v.frame.coordinates(q);
                 if q.iter().chain(&view_point).any(|x| !x.is_finite())
                     || !view_point[0].hypot(view_point[1]).is_finite()
                 {

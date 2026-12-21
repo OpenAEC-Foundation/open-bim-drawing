@@ -10,8 +10,7 @@ pub(crate) fn triangle(
 ) -> [[f64; 3]; 3] {
     std::array::from_fn(|k| {
         let p = crate::validate::placed(m, &b.placement, m.indices[3 * t + k] as usize);
-        let o = r.input.view.frame.origin_metres;
-        [p[0] - o[0], p[1] - o[1], o[2] - p[2]]
+        r.input.view.frame.coordinates(p)
     })
 }
 pub(crate) fn cut(

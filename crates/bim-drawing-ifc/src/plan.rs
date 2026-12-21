@@ -31,11 +31,63 @@ pub struct PreparedPlan<'a> {
     locals: Vec<String>,
     persistent: Vec<bool>,
     view: OrthographicView,
+    cut: bool,
     selection: GeometrySelection,
     revision: String,
     report: SelectionReport,
 }
 impl PreparedIfc {
+    /// Section or elevation in the prepared local metre frame. The line
+    /// is unbounded, the viewing slab begins on the plane and extends
+    /// along forward. Elevations participate in visibility without cut ink.
+    pub fn prepare_vertical(
+        &self,
+        frame: ViewFrame,
+        depth: f64,
+        cut: bool,
+    ) -> Result<PreparedPlan<'_>, PlanPreparationError> {
+        if !frame.is_vertical() || !frame.origin_metres.iter().all(|v| v.is_finite()) {
+            return Err(PlanPreparationError {
+                code: "ifc.invalid_view",
+                message: "Invalid vertical frame".into(),
+            });
+        }
+        // Reuse the full object table and immutable mesh references. A
+        // horizontal storey range would exclude valid vertical occluders.
+        let mut p = self.prepare_plan(&PlanPreparation {
+            cut_elevation_metres: self.anchor[2],
+            depth_metres: depth,
+            boundary_margin_metres: 0.,
+            selection: GeometrySelection::All,
+        })?;
+        let key = format!(
+            "vertical-v1|{}|{:?}|{:?}|{}",
+            p.revision,
+            frame.origin_metres.map(f64::to_bits),
+            frame.right.map(f64::to_bits),
+            cut
+        );
+        p.revision = Sha256::digest(key.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        p.view.frame = frame;
+        p.cut = cut;
+        Ok(p)
+    }
+
+    pub fn vertical_index(
+        &self,
+        frame: &ViewFrame,
+    ) -> Result<bim_drawing::preview::PlanIndex, bim_drawing::preview::Unavailable> {
+        bim_drawing::preview::PlanIndex::vertical(
+            self.meshes
+                .iter()
+                .map(|m| (m.positions.as_slice(), m.indices.as_slice())),
+            frame,
+        )
+    }
+
     pub fn prepare_plan(
         &self,
         r: &PlanPreparation,
@@ -145,6 +197,7 @@ impl PreparedIfc {
                 depth_metres: r.depth_metres,
                 crop: None,
             },
+            cut: true,
             selection: r.selection,
             revision,
             report,
@@ -191,6 +244,7 @@ impl PreparedPlan<'_> {
                 meshes: &all,
                 locals: &self.locals,
                 persistent: &self.persistent,
+                cut: self.cut,
             };
             bim_drawing::validate_request_with_profile(
                 &request(self, &full, result_id, view_id, options),
@@ -202,6 +256,7 @@ impl PreparedPlan<'_> {
             meshes: &self.meshes,
             locals: &self.locals,
             persistent: &self.persistent,
+            cut: self.cut,
         };
         bim_drawing::project_with_profile(
             request(self, &selected, result_id, view_id, options),
@@ -242,6 +297,7 @@ struct Scene<'a> {
     meshes: &'a [usize],
     locals: &'a [String],
     persistent: &'a [bool],
+    cut: bool,
 }
 
 impl ProjectionScene for Scene<'_> {
@@ -320,7 +376,7 @@ impl ProjectionScene for Scene<'_> {
                 translation_metres: [0.; 3],
             },
             participation: Participation {
-                cut: true,
+                cut: self.cut,
                 project: true,
                 occlude: true,
             },
@@ -485,6 +541,82 @@ mod tests {
         assert!(!a.view.segments.is_empty());
         assert_eq!(a.view.segments.len(), b.view.segments.len());
     }
+    #[test]
+    fn vertical_section_flips_horizontally_and_keeps_real_height() {
+        let mut m = model();
+        m.anchor = [400000., 500000., 20.];
+        // Replace fixture geometry with two asymmetric sloping faces.
+        m.meshes.truncate(1);
+        m.meshes[0].positions = vec![1., -1., 0., 1., 1., 2., 4., 1., 4.];
+        m.meshes[0].indices = vec![0, 1, 2];
+        let id = PersistentIdRef {
+            scheme: "test",
+            value: "view",
+        };
+        for sign in [1., -1.] {
+            let frame = ViewFrame::vertical([0., 0., 0.], [sign, 0.]).unwrap();
+            let p = m.prepare_vertical(frame, 0.5, true).unwrap();
+            assert!(p.project(id, None, &options()).is_err());
+            assert!(p
+                .project_with_profile(ProjectionProfile::OcsLegacyV1, id, None, &options())
+                .is_err());
+            let v = p
+                .project_with_profile(ProjectionProfile::Current, id, None, &options())
+                .unwrap()
+                .view;
+            let cuts: Vec<_> = v
+                .segments
+                .iter()
+                .filter(|s| s.role == ProjectionRole::Cut)
+                .collect();
+            assert_eq!(cuts.len(), 1);
+            assert!(cuts[0].ends_metres.contains(&[sign, 1.]));
+            assert!(cuts[0].ends_metres.contains(&[2.5 * sign, 2.]));
+            assert!(!cuts[0].contributors.is_empty());
+            assert!(v
+                .segments
+                .iter()
+                .flat_map(|s| s.ends_metres)
+                .all(|p| p[1] <= 3.00001));
+        }
+    }
+
+    #[test]
+    fn rotated_elevation_has_no_cut_or_out_of_depth_geometry() {
+        let mut m = model();
+        m.meshes.truncate(1);
+        m.meshes[0].positions = vec![0., 0., 0., 3., 4., 0., 3., 4., 2.];
+        m.meshes[0].indices = vec![0, 1, 2];
+        let frame = ViewFrame::vertical([0.8, -0.6, 0.], [0.6, 0.8]).unwrap();
+        for depth in [0.8, 2.] {
+            let plan = m.prepare_vertical(frame.clone(), depth, false).unwrap();
+            let v = plan
+                .project_with_profile(
+                    ProjectionProfile::Current,
+                    PersistentIdRef {
+                        scheme: "test",
+                        value: "front",
+                    },
+                    None,
+                    &options(),
+                )
+                .unwrap()
+                .view;
+            assert_eq!(v.segments.is_empty(), depth < 1.);
+            assert!(v
+                .segments
+                .iter()
+                .all(|s| s.role == ProjectionRole::Projected));
+            if depth > 1. {
+                assert!(v
+                    .segments
+                    .iter()
+                    .flat_map(|s| s.ends_metres)
+                    .any(|p| (p[0] - 5.).abs() < 1e-8 && (p[1] - 2.).abs() < 1e-8));
+            }
+        }
+        assert!(ViewFrame::vertical([0.; 3], [0.; 2]).is_none());
+    }
     fn model() -> PreparedIfc {
         let id = || PersistentId {
             scheme: "test".into(),
@@ -569,6 +701,7 @@ mod tests {
             meshes: &p.meshes,
             locals: &p.locals,
             persistent: &p.persistent,
+            cut: p.cut,
         };
         assert_eq!(s.object_count(), 2);
         assert_eq!(s.mesh_count(), 1);
@@ -612,6 +745,7 @@ mod tests {
                 meshes: &p.meshes,
                 locals: &p.locals,
                 persistent: &p.persistent,
+                cut: p.cut,
             };
             let PositionBuffer::F32(v) = s.mesh(MeshHandle(0)).unwrap().positions else {
                 panic!("precision changed")

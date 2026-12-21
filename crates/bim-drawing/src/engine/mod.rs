@@ -39,8 +39,16 @@ pub(crate) fn project_current(r: &ProjectionRequest<'_>) -> ProjectionResult {
         consolidated.segments,
         diagnostics,
         visible.evaluation,
-        "downward-plan",
-        "4",
+        if r.input.view.frame.is_vertical() {
+            "vertical-view"
+        } else {
+            "downward-plan"
+        },
+        if r.input.view.frame.is_vertical() {
+            "1"
+        } else {
+            "4"
+        },
     )?;
     report.view.generation.generator.output_contract_version = 2;
     for object in candidates.incomplete_objects {

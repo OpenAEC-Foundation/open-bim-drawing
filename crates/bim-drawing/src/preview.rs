@@ -64,13 +64,19 @@ struct Part {
     tris: Vec<T>,
     edges: Vec<Edge>,
 }
-fn build(v: &[f32], idx: &[u32], anchor: P) -> Part {
+fn build(v: &[f32], idx: &[u32], anchor: P, frame: Option<&crate::input::ViewFrame>) -> Part {
     let mut lo = f64::INFINITY;
     let mut hi = -lo;
     let mut pts = Vec::new();
     let mut welded = HashMap::with_capacity(v.len() / 3);
     for p in v.as_chunks::<3>().0 {
         let a = [p[0] as f64, p[1] as f64, p[2] as f64];
+        let a = if let Some(frame) = frame {
+            let [u, v, d] = frame.coordinates(a);
+            [u, v, -d]
+        } else {
+            a
+        };
         lo = lo.min(a[2]);
         hi = hi.max(a[2]);
         let key: [i64; 3] =
@@ -192,6 +198,26 @@ impl PlanIndex {
         meshes: impl Iterator<Item = (&'a [f32], &'a [u32])>,
         anchor: P,
     ) -> Result<Self, Unavailable> {
+        Self::oriented(meshes, anchor, None)
+    }
+
+    /// Build an approximate index in the paper basis. The cut coordinate
+    /// increases towards the viewer. Changing the angle needs a fresh index.
+    pub fn vertical<'a>(
+        meshes: impl Iterator<Item = (&'a [f32], &'a [u32])>,
+        frame: &crate::input::ViewFrame,
+    ) -> Result<Self, Unavailable> {
+        if !frame.is_vertical() || !frame.origin_metres.iter().all(|v| v.is_finite()) {
+            return Err(InvalidInput);
+        }
+        Self::oriented(meshes, [0.; 3], Some(frame))
+    }
+
+    fn oriented<'a>(
+        meshes: impl Iterator<Item = (&'a [f32], &'a [u32])>,
+        anchor: P,
+        frame: Option<&crate::input::ViewFrame>,
+    ) -> Result<Self, Unavailable> {
         if !anchor.iter().all(|v| v.is_finite()) {
             return Err(InvalidInput);
         }
@@ -222,7 +248,7 @@ impl PlanIndex {
         let meshes = input.into_par_iter();
         #[cfg(target_arch = "wasm32")]
         let meshes = input.into_iter();
-        let parts: Vec<_> = meshes.map(|(v, i)| build(v, i, anchor)).collect();
+        let parts: Vec<_> = meshes.map(|(v, i)| build(v, i, anchor, frame)).collect();
         let mut lo = [f64::INFINITY; 3];
         let mut hi = [f64::NEG_INFINITY; 3];
         for a in parts.iter().flat_map(|p| p.tris.iter().flatten()) {

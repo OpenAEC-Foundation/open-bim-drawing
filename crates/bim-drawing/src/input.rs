@@ -167,6 +167,46 @@ pub struct ViewFrame {
     pub up: [f64; 3],
     pub forward: [f64; 3],
 }
+impl ViewFrame {
+    /// Local coordinates in metres. Looking along +Y puts +X on the right.
+    /// Reverse both horizontal axes together to look from the other side.
+    pub fn vertical(origin_metres: [f64; 3], right: [f64; 2]) -> Option<Self> {
+        let n = right[0].hypot(right[1]);
+        if !n.is_finite() || n == 0. || !origin_metres.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let [x, y] = right.map(|a| a / n);
+        Some(Self {
+            origin_metres,
+            right: [x, y, 0.],
+            up: [0., 0., 1.],
+            forward: [-y, x, 0.],
+        })
+    }
+
+    pub fn is_vertical(&self) -> bool {
+        let [x, y, z] = self.right;
+        z == 0.
+            && self.up == [0., 0., 1.]
+            && self.forward == [-y, x, 0.]
+            && (x.hypot(y) - 1.).abs() <= 1e-12
+    }
+
+    /// Horizontal paper coordinate, vertical paper coordinate, positive depth.
+    #[inline]
+    pub(crate) fn coordinates(&self, p: [f64; 3]) -> [f64; 3] {
+        let [ox, oy, oz] = self.origin_metres;
+        let (x, y) = (p[0] - ox, p[1] - oy);
+        if self.up[2] == 0. {
+            return [x, y, oz - p[2]];
+        }
+        [
+            x * self.right[0] + y * self.right[1],
+            p[2] - oz,
+            x * self.forward[0] + y * self.forward[1],
+        ]
+    }
+}
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]

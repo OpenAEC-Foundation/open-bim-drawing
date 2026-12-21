@@ -161,11 +161,22 @@ fn vertex_key(r: &ProjectionRequest<'_>) -> impl Fn([f64; 3]) -> VertexKey {
     // commute with that offset, unlike rounding relative to the moving camera.
     let scene_origin = r.input.scene.frame().origin_metres;
     let view_origin = r.input.view.frame.origin_metres;
+    let frame = r.input.view.frame.clone();
+    let vertical = frame.is_vertical();
     let phase = std::array::from_fn::<_, 3, _>(|k| {
         ((scene_origin[k] % snap) / snap + (view_origin[k] % snap) / snap).rem_euclid(1.)
     });
     move |p: [f64; 3]| {
-        let delta = [p[0], p[1], -p[2]];
+        let delta = if vertical {
+            // Recover scene deltas to keep weld keys independent of view rotation.
+            [
+                p[0] * frame.right[0] + p[2] * frame.forward[0],
+                p[0] * frame.right[1] + p[2] * frame.forward[1],
+                p[1],
+            ]
+        } else {
+            [p[0], p[1], -p[2]]
+        };
         std::array::from_fn(|k| (delta[k] / snap + phase[k] + 0.5).floor() as i64)
     }
 }
