@@ -7,3 +7,5 @@ Use PreparedIfc::prepare_vertical with cut participation for sections. For eleva
 The generator uses vertical-view/1 and output contract 2. Existing downward-plan/4, SharedV2 and legacy generation keep their meanings. No new saved reference recipe, crop, reflected ceiling, oblique projection, hidden-line or sheet-layout support is included here.
 
 The IFC plan tests use a sloping asymmetric triangle in a rebased scene, independent cut coordinates, reversed sight, a rotated 3-4-5 basis, depth exclusion, provenance and explicit rejection by older profiles.
+
+A 64-bit vertical Current view admits at most 2,097,152 nondegenerate clipped visibility triangles. The downward and wasm32 limit remains 1,048,576. The other visibility budgets remain unchanged. The additional million triangles can cost about 112 MiB for the triangle and bounds arrays, plus indexing overhead. Exceeding any budget still fails explicitly. Do not silently shorten the requested sight depth.

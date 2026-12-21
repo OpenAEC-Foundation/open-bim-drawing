@@ -571,3 +571,23 @@ fn exhausted_worker_share_retries_in_order_and_enforces_request_limit() {
     };
     assert_eq!(f.diagnostics[0].code, "projection.resource_limit");
 }
+
+#[test]
+fn full_height_native_budget_is_bounded_and_does_not_change_plan_limits() {
+    let scene = surface(0.);
+    let plan = VisibilityLimits::for_frame(&scene.view.frame);
+    assert_eq!(plan.triangles, 1_048_576);
+    let frame = crate::input::ViewFrame::vertical([0.; 3], [3., 4.]).unwrap();
+    let upright = VisibilityLimits::for_frame(&frame);
+    let expected = if cfg!(target_pointer_width = "64") {
+        2_097_152
+    } else {
+        plan.triangles
+    };
+    assert_eq!(upright.triangles, expected);
+    assert_eq!(upright.cells, plan.cells);
+    assert_eq!(upright.references, plan.references);
+    assert_eq!(upright.queries, plan.queries);
+    assert_eq!(upright.tests, plan.tests);
+    assert_eq!(upright.line_steps, plan.line_steps);
+}

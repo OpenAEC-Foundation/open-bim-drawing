@@ -26,11 +26,23 @@ impl Default for VisibilityLimits {
         }
     }
 }
+impl VisibilityLimits {
+    fn for_frame(frame: &crate::input::ViewFrame) -> Self {
+        let mut limits = Self::default();
+        // Full-height desktop views can include every storey. Keep the
+        // existing per-query, grid, reference and sample limits in force.
+        if cfg!(target_pointer_width = "64") && frame.is_vertical() {
+            limits.triangles = 2_097_152;
+        }
+        limits
+    }
+}
+
 pub(super) fn visible(
     r: &ProjectionRequest<'_>,
     edges: Vec<RawSegment>,
 ) -> Result<visibility::VisibilityOutput, ProjectionFailure> {
-    visible_with_limits(r, edges, VisibilityLimits::default())
+    visible_with_limits(r, edges, VisibilityLimits::for_frame(&r.input.view.frame))
 }
 fn visible_with_limits(
     r: &ProjectionRequest<'_>,
