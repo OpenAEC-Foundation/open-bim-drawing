@@ -3,6 +3,7 @@
 //! used for those operations. Local coordinates in metres, Z up.
 //! Edge and cut rules adapted from engine/{cut,edges}.rs (LGPL-3.0-or-later).
 //! See docs/provenance/first-floor-plan-slice.md for original credits.
+#[cfg(not(target_arch = "wasm32"))]
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -217,10 +218,11 @@ impl PlanIndex {
         if input.is_empty() {
             return Err(InvalidInput);
         }
-        let parts: Vec<_> = input
-            .into_par_iter()
-            .map(|(v, i)| build(v, i, anchor))
-            .collect();
+        #[cfg(not(target_arch = "wasm32"))]
+        let meshes = input.into_par_iter();
+        #[cfg(target_arch = "wasm32")]
+        let meshes = input.into_iter();
+        let parts: Vec<_> = meshes.map(|(v, i)| build(v, i, anchor)).collect();
         let mut lo = [f64::INFINITY; 3];
         let mut hi = [f64::NEG_INFINITY; 3];
         for a in parts.iter().flat_map(|p| p.tris.iter().flatten()) {
@@ -273,7 +275,11 @@ impl PlanIndex {
                 }
             }
         }
-        g.cells.par_iter_mut().for_each(|cell| {
+        #[cfg(not(target_arch = "wasm32"))]
+        let cells = g.cells.par_iter_mut();
+        #[cfg(target_arch = "wasm32")]
+        let cells = g.cells.iter_mut();
+        cells.for_each(|cell| {
             cell.sort_unstable_by(|a, b| {
                 g.faces[*b as usize].hi[2].total_cmp(&g.faces[*a as usize].hi[2])
             })
@@ -328,9 +334,11 @@ impl PlanIndex {
         let small = 0.008_f64;
         let scans = AtomicUsize::new(0);
         let budget = AtomicUsize::new(0);
-        let chunks: Result<Vec<_>, Unavailable> = self
-            .parts
-            .par_iter()
+        #[cfg(not(target_arch = "wasm32"))]
+        let parts = self.parts.par_iter();
+        #[cfg(target_arch = "wasm32")]
+        let parts = self.parts.iter();
+        let chunks: Result<Vec<_>, Unavailable> = parts
             .filter(|p| p.hi >= low && p.lo <= cut)
             .map(|p| {
                 let mut out = vec![];
@@ -443,12 +451,11 @@ impl PlanIndex {
                     Ok(out)
                 };
                 if p.edges.len() > 2048 {
-                    for ls in p
-                        .edges
-                        .par_chunks(1024)
-                        .map(projected)
-                        .collect::<Result<Vec<_>, _>>()?
-                    {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let groups = p.edges.par_chunks(1024);
+                    #[cfg(target_arch = "wasm32")]
+                    let groups = p.edges.chunks(1024);
+                    for ls in groups.map(projected).collect::<Result<Vec<_>, _>>()? {
                         out.extend(ls)
                     }
                 } else {

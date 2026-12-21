@@ -100,6 +100,7 @@ pub struct Participation {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum Tone {
     Normal,
     Faint,
@@ -159,6 +160,7 @@ pub trait ProjectionScene: Sync {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ViewFrame {
     pub origin_metres: [f64; 3],
     pub right: [f64; 3],
@@ -167,12 +169,14 @@ pub struct ViewFrame {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rect2 {
     pub min_metres: [f64; 2],
     pub max_metres: [f64; 2],
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct OrthographicView {
     pub frame: ViewFrame,
     pub depth_metres: f64,
@@ -180,12 +184,14 @@ pub struct OrthographicView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum IdentityPolicy {
     RequirePersistentObjects,
     AllowSnapshotLocalObjects,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct GeometryTolerances {
     pub edge_snap_metres: f64,
     pub min_segment_metres: f64,
@@ -193,6 +199,7 @@ pub struct GeometryTolerances {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct DepthRasterOptions {
     /// Resolution along the longest UV extent. Current uses this as its line
     /// sampling scale; its triangle index uses tiles of 16 such pixels.
@@ -206,6 +213,7 @@ pub struct DepthRasterOptions {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ProjectionOptions {
     pub identity_policy: IdentityPolicy,
     pub tolerances: GeometryTolerances,

@@ -106,7 +106,6 @@ pub(crate) struct IfcMesh {
 }
 impl PreparedIfc {
     /// Optional transient index. Failure never prevents a full projection.
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn preview_index(
         &self,
     ) -> Result<bim_drawing::preview::PlanIndex, bim_drawing::preview::Unavailable> {

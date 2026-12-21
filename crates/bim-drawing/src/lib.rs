@@ -5,7 +5,6 @@ extern crate self as bim_drawing;
 pub mod compare;
 pub mod input;
 pub mod output;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod preview;
 #[cfg(test)]
 #[path = "../tests/support/mod.rs"]

@@ -1,18 +1,23 @@
+//! With the optional worker feature, owned report data can cross a trusted
+//! same-build worker boundary. These encodings are transient and unversioned.
 use crate::input::{OrthographicView, PersistentIdRef, ProjectionInput, ProjectionOptions, Tone};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct PersistentId {
     pub scheme: String,
     pub value: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum Identity {
     Persistent(PersistentId),
     SnapshotLocal(String),
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct RevisionedId {
     pub identity: PersistentId,
     pub revision: String,
@@ -41,6 +46,7 @@ pub struct ProjectionRequest<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 /// The first profile supports `None`; requesting `Derivations` fails explicitly.
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum EvidenceMode {
     None,
     Derivations,
@@ -48,43 +54,54 @@ pub enum EvidenceMode {
 
 // Every index below is local to one ProjectedView, not stable across results.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct SourceIndex(pub usize);
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ObjectIndex(pub usize);
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct MaterialIndex(pub usize);
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct AttributionIndex(pub usize);
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct DerivationIndex(pub usize);
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct SegmentIndex(pub usize);
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct SourceSnapshot {
     pub identity: PersistentId,
     pub revision: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct SourceObject {
     pub source: SourceIndex,
     pub identity: Identity,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct SourceMaterial {
     pub source: SourceIndex,
     pub identity: Identity,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct SceneFrame {
     pub coordinate_system: PersistentId,
     pub origin_metres: [f64; 3],
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct GeneratorStamp {
     pub implementation: RevisionedId,
     pub semantics: RevisionedId,
@@ -92,6 +109,7 @@ pub struct GeneratorStamp {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct GenerationContext {
     pub result_id: PersistentId,
     pub view_id: Option<PersistentId>,
@@ -106,17 +124,20 @@ pub struct GenerationContext {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ViewPoint {
     pub uv_metres: [f64; 2],
     pub depth_metres: f64,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ViewSegment {
     pub ends: [ViewPoint; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum DerivationKind {
     CutIntersection,
     BoundaryEdge,
@@ -127,12 +148,14 @@ pub enum DerivationKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum ProjectionRole {
     Cut,
     Projected,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Origin {
     pub object: ObjectIndex,
     pub part: Option<Identity>,
@@ -140,12 +163,14 @@ pub struct Origin {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Presentation {
     pub tone: Tone,
     pub style: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Attribution {
     pub kind: DerivationKind,
     pub origin: Origin,
@@ -153,6 +178,7 @@ pub struct Attribution {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum SupportBoundary {
     Geometry,
     DepthLimit,
@@ -160,6 +186,7 @@ pub enum SupportBoundary {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Derivation {
     pub attribution: AttributionIndex,
     pub support: ViewSegment,
@@ -167,6 +194,7 @@ pub struct Derivation {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum FragmentBoundary {
     SupportEnd,
     CropBoundary,
@@ -175,6 +203,7 @@ pub enum FragmentBoundary {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct DerivationLink {
     pub segment: SegmentIndex,
     pub contributor: AttributionIndex,
@@ -187,6 +216,7 @@ pub struct DerivationLink {
 #[derive(Clone, Debug)]
 /// Visible straight geometry in view-plane metres. Every listed attribution
 /// contributes over this entire span. Partial overlaps are split before output.
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct DrawingSegment {
     pub ends_metres: [[f64; 2]; 2],
     pub role: ProjectionRole,
@@ -194,18 +224,21 @@ pub struct DrawingSegment {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct DerivationEvidence {
     pub derivations: Vec<Derivation>,
     pub links: Vec<DerivationLink>,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Bounds2 {
     pub min_metres: [f64; 2],
     pub max_metres: [f64; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum WorkStatus {
     NotRequested,
     Complete,
@@ -213,6 +246,7 @@ pub enum WorkStatus {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ObjectCoverage {
     pub object: ObjectIndex,
     pub cut: WorkStatus,
@@ -221,12 +255,14 @@ pub struct ObjectCoverage {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum Completion {
     Complete,
     Partial,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct DepthRasterRecord {
     pub origin_uv_metres: [f64; 2],
     pub width: usize,
@@ -237,6 +273,7 @@ pub struct DepthRasterRecord {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum VisibilityEvaluation {
     NotNeeded,
     DepthRaster(DepthRasterRecord),
@@ -245,6 +282,7 @@ pub enum VisibilityEvaluation {
 
 /// Same-point triangle queries with a spatial index, not a stored depth raster.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct TriangleGridRecord {
     pub origin_uv_metres: [f64; 2],
     pub tile_dimensions: [usize; 2],
@@ -262,6 +300,7 @@ pub struct TriangleGridRecord {
 #[derive(Clone, Debug)]
 /// Owned result independent of the input buffers. Table indices are result-local.
 /// Bounds enclose drawing segments only; empty successful output has no bounds.
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ProjectedView {
     pub generation: GenerationContext,
     pub sources: Vec<SourceSnapshot>,
@@ -277,6 +316,7 @@ pub struct ProjectedView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum Severity {
     Info,
     Warning,
@@ -284,6 +324,7 @@ pub enum Severity {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum DiagnosticStage {
     Input,
     Derivation,
@@ -292,12 +333,14 @@ pub enum DiagnosticStage {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ObjectKey {
     pub source: PersistentId,
     pub identity: Identity,
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub enum DiagnosticTarget {
     Global,
     Source(PersistentId),
@@ -308,6 +351,7 @@ pub enum DiagnosticTarget {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct Diagnostic {
     pub code: String,
     pub severity: Severity,
@@ -317,6 +361,7 @@ pub struct Diagnostic {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "worker", derive(serde::Serialize, serde::Deserialize))]
 pub struct ProjectionReport {
     pub view: ProjectedView,
     pub diagnostics: Vec<Diagnostic>,

@@ -157,3 +157,24 @@ fn wall_slab_keeps_cut_and_projected_geometry_separate() {
     assert_eq!(support::sources_at(&v, [0.1, 0.]), ["S:A"]);
     assert_eq!(support::sources_at(&v, [-1., 2.]), ["S:slab"]);
 }
+
+#[cfg(feature = "worker")]
+#[test]
+fn same_build_report_preserves_contributors_and_rejects_truncation() {
+    let scene = FixtureScene::quad();
+    let report = project_with_profile(scene.request("worker"), ProjectionProfile::Current).unwrap();
+    let bytes = serde_json::to_vec(&report).unwrap();
+    let copy: ProjectionReport = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        copy.view.generation.result_id,
+        report.view.generation.result_id
+    );
+    assert_eq!(copy.view.attributions, report.view.attributions);
+    assert_eq!(copy.view.segments.len(), report.view.segments.len());
+    for (a, b) in copy.view.segments.iter().zip(&report.view.segments) {
+        assert_eq!(a.ends_metres, b.ends_metres);
+        assert_eq!(a.contributors, b.contributors);
+        assert_eq!(a.role, b.role);
+    }
+    assert!(serde_json::from_slice::<ProjectionReport>(&bytes[..bytes.len() - 1]).is_err());
+}

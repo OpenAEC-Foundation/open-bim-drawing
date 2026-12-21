@@ -5,6 +5,13 @@ edition = "2021"
 license = "LGPL-3.0-or-later"
 description = "Headless source-attributed BIM floor-plan projection"
 
+# Optional same-build message transport. No stable persistence format.
+[features]
+worker = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rayon = "1.12"
 
